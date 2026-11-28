@@ -65,13 +65,18 @@ def fence_path(db_path: Path) -> Path:
 
 def _try_lock(fh: IO[bytes], mode: int, wait_s: float) -> bool:
     assert fcntl is not None
-    deadline = time.monotonic() + wait_s
+    # The clock is read only once the lock is contended, so the common path (no
+    # restore running) costs one flock call and nothing else.
+    deadline: float | None = None
     while True:
         try:
             fcntl.flock(fh, mode | fcntl.LOCK_NB)
             return True
         except BlockingIOError:
-            if time.monotonic() >= deadline:
+            now = time.monotonic()
+            if deadline is None:
+                deadline = now + wait_s
+            if now >= deadline:
                 return False
             time.sleep(_POLL_S)
 

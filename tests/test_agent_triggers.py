@@ -500,7 +500,8 @@ def test_the_absence_the_migration_trigger_asserts_is_still_absent():
 #: reach without any CLI change. Asked myself whether the surface I pinned actually carries
 #: the claim, and the first answer was no.
 RESTORE_OPTIONS_AT_LAST_REVIEW = {"backup_dir", "no_pre_backup", "yes"}
-RESTORE_ALL_DBS_PARAMS_AT_LAST_REVIEW = {"config", "src_dir", "pre_restore_backup"}
+# `fence_wait_s` (#1258) is how long the restore waits for open writers; it selects no domain.
+RESTORE_ALL_DBS_PARAMS_AT_LAST_REVIEW = {"config", "src_dir", "pre_restore_backup", "fence_wait_s"}
 
 
 def test_the_restore_trigger_is_still_all_or_nothing():
