@@ -166,7 +166,10 @@ transaction.** Cross-db invariants — a `document_card`'s `doc:<id>` resolving 
     connection holds a shared lock on `<db>.restore.lock`; the restore takes it exclusively
     before swapping files, waits up to 30 s for open writers, and otherwise refuses with the
     live dbs untouched. A connection opened during the swap waits up to 5 s, then fails with
-    `RestoreInProgress`. POSIX only.
+    `RestoreInProgress`. POSIX only. "Reversible" has one gap: a write committed after the
+    pre-restore snapshot and before the swap (while the set is staged, or during that wait)
+    is in neither the snapshot nor the restored store. Stop busy writers first if those
+    seconds matter.
 - **`techne fsck` is the consistency check.** It runs every cross-db check in one pass
   (today: dangling/stale `document_card`s vs `librarian.db`) and exits non-zero on any
   inconsistency, so a human or CI can verify the whole constellation after a restore,
