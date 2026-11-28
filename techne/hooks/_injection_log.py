@@ -279,7 +279,10 @@ def log_context_injection(
         native_scores = [s for s, _ in signals]
         score_kinds = [k for _, k in signals]
         match_sources = [_field(r, "match_source") for r in rows]
-        conn = sqlite3.connect(str(db_path))
+        from techne.core.restore_fence import fenced_connect
+
+        # A writer like any other, so it holds the restore fence (techne#1258).
+        conn = fenced_connect(db_path)
         try:
             # Parity with every other writer to this db (database.py:471,
             # stores.py:103): WAL serializes writers, so without this a concurrent

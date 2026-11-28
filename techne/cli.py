@@ -710,7 +710,6 @@ def doctor(ctx, vacuum, liveness):
     (techne#887), with the `techne knowledge supersede` command for each.
     Advisory: it never changes the exit code and never writes.
     """
-    import sqlite3
     import sys
 
     config = ctx.obj["config"]
@@ -720,7 +719,10 @@ def doctor(ctx, vacuum, liveness):
 
     liveness_failures, drift_failures = _render_liveness(config) if liveness else (0, 0)
 
-    conn = sqlite3.connect(config.db_path)
+    from techne.core.restore_fence import fenced_connect
+
+    # Holds the restore fence (techne#1258): `doctor --vacuum` writes.
+    conn = fenced_connect(config.db_path)
     # Wait for the write lock like the rest of techne (connect() sets the same), so
     # `doctor --vacuum` against a live agent queues instead of erroring "database is locked".
     conn.execute("PRAGMA busy_timeout=5000")
@@ -6989,8 +6991,9 @@ def restore_cmd(ctx, backup_dir, yes, no_pre_backup):
     """Restore ALL domain DBs from a backup set, overwriting the live DBs as a unit.
 
     The set is validated before any live file is touched, and the CURRENT state is
-    snapshotted first (unless --no-pre-backup) so the restore is itself reversible. Ensure no
-    other techne process is running against these DBs.
+    snapshotted first (unless --no-pre-backup) so the restore is itself reversible. It waits
+    up to 30s for other techne processes' open writes to finish, and refuses with the live
+    DBs untouched if they don't.
     """
     from pathlib import Path as _Path
 

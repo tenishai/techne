@@ -146,7 +146,9 @@ class ReadConnection:
         return self._conn
 
     def _open(self, db_path: Path, file_id: tuple[int, int]) -> None:
-        conn = connect(db_path, check_same_thread=False)
+        # Unfenced (techne#1258): query-only, and `_validated` reconnects after a
+        # restore, so holding the fence would only block every restore.
+        conn = connect(db_path, check_same_thread=False, fence=False)
         try:
             conn.execute(f"PRAGMA mmap_size={self._mmap_size}")
             # Search never writes; this makes a write through this connection an

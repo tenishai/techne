@@ -96,8 +96,11 @@ def plain_connect(db_path: Path) -> sqlite3.Connection:
     """A pragma'd SQLite connection that does NOT apply techne's core schema.
     Use for domain dbs (librarian.db, etc.) so they get only their own schema —
     core.database.connect() would core-initialize them (db-per-domain, techne#99)."""
+    from techne.core.restore_fence import fenced_connect
+
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(db_path))
+    # Holds the restore fence like core.database.connect (techne#1258).
+    conn = fenced_connect(db_path)
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")
     conn.execute("PRAGMA busy_timeout=5000")
