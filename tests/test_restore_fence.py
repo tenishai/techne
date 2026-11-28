@@ -122,9 +122,10 @@ def test_a_connection_opened_during_the_commit_waits_for_it(config):
     threading.Timer(0.2, release.set).start()
     started = time.monotonic()
     conn = connect(config.db_path)  # blocks until the restorer lets go
+    waited = time.monotonic() - started  # measured before join, which waits anyway
     conn.close()
     t.join()
-    assert time.monotonic() - started >= 0.15
+    assert waited >= 0.15
 
 
 def test_a_domain_db_writer_is_fenced_too(config):
