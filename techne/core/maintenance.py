@@ -20,6 +20,7 @@ operational consequences this module makes first-class:
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import os
@@ -31,6 +32,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from techne.config import Config
+from techne.core import restore_fence
 from techne.core.stores import store_path
 
 logger = logging.getLogger(__name__)
@@ -288,9 +290,7 @@ def backup_all_dbs(
             except sqlite3.DatabaseError as e:
                 if not raw_fallback:
                     raise
-                logger.warning(
-                    "backup: %s unreadable by the backup API (%s); raw copy", domain, e
-                )
+                logger.warning("backup: %s unreadable by the backup API (%s); raw copy", domain, e)
                 sidecars = _raw_copy(src, out)
                 raw_copied.append(domain)
                 backed_up.append(domain)
@@ -394,15 +394,12 @@ def _manifest_db_filename(
     exactly the class the surrounding guards already exist for.
     """
     if not isinstance(meta, dict):
-        return None, (
-            f"entry for '{domain}' should be an object, found {type(meta).__name__}"
-        )
+        return None, (f"entry for '{domain}' should be an object, found {type(meta).__name__}")
     name = meta.get("file", f"{domain}.db")
     # bool is an int subclass but not a str, so it is caught here too.
     if not isinstance(name, str) or not name.strip():
         return None, (
-            f"'file' for '{domain}' should be a non-empty string, "
-            f"found {type(name).__name__}"
+            f"'file' for '{domain}' should be a non-empty string, found {type(name).__name__}"
         )
     # NO SPELLING LIST HERE, DELIBERATELY. An earlier version rejected the literals
     # "." and ".." and read as though it closed the class. It did not: "./", ".//",
@@ -590,10 +587,13 @@ def _classify_backup_set(child: Path) -> SetClass:
             # The code deletes none of them, which is right — but the message was licensing a
             # human to, and the operator deleting a directory techne never created is
             # round 1's Critical committed by hand instead of by `rmtree`.
-            return SetClass(None, (
-                f"{RETENTION_REFUSAL_PHRASES[4]} — a backup in progress, an interrupted one, "
-                "and a foreign directory are indistinguishable here; it is never pruned"
-            ))
+            return SetClass(
+                None,
+                (
+                    f"{RETENTION_REFUSAL_PHRASES[4]} — a backup in progress, an interrupted one, "
+                    "and a foreign directory are indistinguishable here; it is never pruned"
+                ),
+            )
         return SetClass(None, None)  # not named by us, no manifest: conclusively not ours
     except ValueError:
         # THE RULE ABOVE DECIDES THIS ONE TOO, and this branch was still carrying the old
@@ -603,10 +603,13 @@ def _classify_backup_set(child: Path) -> SetClass:
         # The truncation window that made this reachable from our own writes is closed
         # above; what remains is corruption, which is exactly the inconclusive case.
         if _OUR_SET_NAME.fullmatch(child.name):
-            return SetClass(None, (
-                f"{RETENTION_REFUSAL_PHRASES[5]} — so whether this is a usable backup "
-                "cannot be determined here; it is never pruned"
-            ))
+            return SetClass(
+                None,
+                (
+                    f"{RETENTION_REFUSAL_PHRASES[5]} — so whether this is a usable backup "
+                    "cannot be determined here; it is never pruned"
+                ),
+            )
         return SetClass(None, None)  # unparseable, nothing about it claims to be ours
     except OSError as exc:
         # AN UNREADABLE MANIFEST IS NOT THE SAME AS AN ABSENT ONE (Prudence, #755 round 4
@@ -622,10 +625,13 @@ def _classify_backup_set(child: Path) -> SetClass:
         # canonical, so a bad stamp is no more techne-producible than a chmod'd manifest.
         # Treating one as a leak worth reporting and the other as none of our business had
         # no basis. A permission bit is also the more likely of the two in practice.
-        return SetClass(None, (
-            f"{RETENTION_REFUSAL_PHRASES[1]} ({exc.strerror or exc}) — it cannot be "
-            "judged, so the set is never pruned"
-        ))
+        return SetClass(
+            None,
+            (
+                f"{RETENTION_REFUSAL_PHRASES[1]} ({exc.strerror or exc}) — it cannot be "
+                "judged, so the set is never pruned"
+            ),
+        )
     if not isinstance(manifest, dict):
         return SetClass(None, None)
     dbs = manifest.get("databases")
@@ -661,9 +667,7 @@ def _classify_backup_set(child: Path) -> SetClass:
         # `created_at` are among the least techne-private things there are — a foreign
         # `{"name": "my-extension", ...}` used to pass (round 2).
         return SetClass(None, None)
-    if not isinstance(dbs, dict) or not all(
-        isinstance(meta, dict) for meta in dbs.values()
-    ):
+    if not isinstance(dbs, dict) or not all(isinstance(meta, dict) for meta in dbs.values()):
         # THE ONE SHAPE THAT STILL GOT THROUGH (Prudence, #755 round 3 Nit 3). A
         # `databases` dict whose VALUES are strings/None/lists satisfied "non-empty dict"
         # here while `read_manifest` cannot read it at all — its `meta.get("file", ...)`
@@ -691,10 +695,13 @@ def _classify_backup_set(child: Path) -> SetClass:
         # function's own reachability-is-symmetric rule puts on the reported side. Silence
         # there contradicted the rule three screens above it.
         if "techne_version" in manifest:
-            return SetClass(None, (
-                f"{RETENTION_REFUSAL_PHRASES[6]} — it claims to be a techne backup and "
-                "cannot be read as one; it is never pruned"
-            ))
+            return SetClass(
+                None,
+                (
+                    f"{RETENTION_REFUSAL_PHRASES[6]} — it claims to be a techne backup and "
+                    "cannot be read as one; it is never pruned"
+                ),
+            )
         return SetClass(None, None)
     stamp = str(manifest.get("created_at", ""))
     # THE SORT IS LEXICOGRAPHIC, SO THE FORMAT IS PART OF THE CONTRACT. `_now_iso()` is the
@@ -704,19 +711,25 @@ def _classify_backup_set(child: Path) -> SetClass:
     # The failure is a DELETED BACKUP, so a set we cannot order is never guessed at — but
     # it IS reported, because "never deleted" and "never mentioned" together is a leak.
     if not _CANONICAL_STAMP.fullmatch(stamp):
-        return SetClass(None, (
-            f"manifest created_at {stamp!r} {RETENTION_REFUSAL_PHRASES[2]} — it cannot "
-            "be ordered safely, so it is never pruned and will accumulate"
-        ))
+        return SetClass(
+            None,
+            (
+                f"manifest created_at {stamp!r} {RETENTION_REFUSAL_PHRASES[2]} — it cannot "
+                "be ordered safely, so it is never pruned and will accumulate"
+            ),
+        )
     # A STAMP IN THE FUTURE IS THE SAME CATEGORY (round 2, Nit 4). With no upper bound on
     # the sort it sorts newest forever, holds a keep slot permanently and quietly makes
     # retention `keep - 1`. Reachable by ordinary clock skew, and `Persistent=true` fires a
     # catch-up run right after boot, before NTP may have synced.
     if stamp > _now_iso():
-        return SetClass(None, (
-            f"manifest created_at {stamp} {RETENTION_REFUSAL_PHRASES[3]} — it cannot be "
-            "ordered against real time, so it is never pruned and holds a retention slot"
-        ))
+        return SetClass(
+            None,
+            (
+                f"manifest created_at {stamp} {RETENTION_REFUSAL_PHRASES[3]} — it cannot be "
+                "ordered against real time, so it is never pruned and holds a retention slot"
+            ),
+        )
     # DELETION-SAFETY AND SLOT-ELIGIBILITY ARE STILL TWO QUESTIONS (Prudence, #755 round 8).
     # `holds_data` answers the first correctly — an empty set holds no database, so removing
     # it loses nothing. It is one value short of the second: `bool(dbs)` trusts the
@@ -929,8 +942,7 @@ def read_manifest(src_dir: Path) -> dict:
     # `databases` value that was a string / null / array reached `.get` on those.
     if not isinstance(manifest, dict):
         raise RestoreError(
-            f"malformed manifest: expected a JSON object, found "
-            f"{type(manifest).__name__}"
+            f"malformed manifest: expected a JSON object, found {type(manifest).__name__}"
         )
     dbs = manifest.get("databases")
     if not isinstance(dbs, dict) or not dbs:
@@ -948,7 +960,11 @@ def read_manifest(src_dir: Path) -> dict:
 
 
 def restore_all_dbs(
-    config: Config, src_dir: Path, *, pre_restore_backup: bool = True
+    config: Config,
+    src_dir: Path,
+    *,
+    pre_restore_backup: bool = True,
+    fence_wait_s: float = restore_fence.RESTORE_WAIT_S,
 ) -> RestoreResult:
     """Write a backup set back over the live domain DBs, as close to a unit as a filesystem
     allows.
@@ -966,9 +982,12 @@ def restore_all_dbs(
          ``os.replace`` the staged temp into place (atomic, near-instant — a failure here is
          very unlikely and is reported with the pre-restore location to recover from).
 
-    Caller MUST ensure no other techne process holds the DBs open during a restore —
-    overwriting a db under a live WAL-mode connection is undefined and that process may later
-    checkpoint its WAL back over the restored file. (v1 stance: documented, not enforced.)
+    FENCED (techne#1258): the commit pass runs under the exclusive restore fence on every
+    target (``core/restore_fence.py``). It waits up to ``fence_wait_s`` for connections
+    already open to close, and refuses with live untouched if they don't; a connection open
+    across the swap would commit into the unlinked file and lose the write. New writers wait
+    for the commit pass. The pre-restore snapshot and staging run before the fence, so
+    writes made while they run are replaced by the restore, as they always were.
     """
     src_dir = Path(src_dir)
     manifest = read_manifest(src_dir)  # validates the whole set first
@@ -1017,9 +1036,7 @@ def restore_all_dbs(
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src_file, temp)
             for sc in sides:
-                shutil.copy2(
-                    src_file.with_name(src_file.name + sc), temp.with_name(temp.name + sc)
-                )
+                shutil.copy2(src_file.with_name(src_file.name + sc), temp.with_name(temp.name + sc))
     except OSError as e:
         for _d, _s, _t, temp, _sides in plan:
             _unlink_staged(temp)
@@ -1028,29 +1045,45 @@ def restore_all_dbs(
             msg += f" Prior state: {pre}"
         raise RestoreError(msg) from e
 
-    # COMMIT — corruption-safe order: drop stale WAL sidecars, then atomic rename into place.
-    restored: list[str] = []
+    # FENCE (techne#1258) — wait for writers open now to close; new ones wait for the commit.
+    fence = contextlib.ExitStack()
     try:
-        for domain, _src_file, target, temp, sides in plan:
-            for sidecar in _WAL_SIDECARS:
-                target.with_name(target.name + sidecar).unlink(missing_ok=True)
-            os.replace(temp, target)
-            for sc in sides:
-                os.replace(temp.with_name(temp.name + sc), target.with_name(target.name + sc))
-            restored.append(domain)
-    except OSError as e:
-        msg = (
-            f"restore PARTIALLY applied (committed {restored}, failed on the next db: {e}). "
-            f"Cross-DB state may be inconsistent — restore from the pre-restore snapshot"
-            + (f" at {pre}" if pre else " (none taken)")
-            + " or re-run."
+        fence.enter_context(
+            restore_fence.exclusive([t for _d, _s, t, _tmp, _sc in plan], fence_wait_s)
         )
-        raise RestoreError(msg) from e
-    finally:
-        # On success every temp was consumed by os.replace (these unlinks no-op); on a
-        # commit-pass failure this clears the orphan temps of the failing/unreached domains.
+    except TimeoutError as e:
         for _d, _s, _t, temp, _sides in plan:
             _unlink_staged(temp)
+        msg = f"restore refused: {e}; live DBs untouched. Close them (or wait) and re-run."
+        if pre:
+            msg += f" Prior state: {pre}"
+        raise RestoreError(msg) from e
+
+    # COMMIT — corruption-safe order: drop stale WAL sidecars, then atomic rename into place.
+    restored: list[str] = []
+    with fence:
+        try:
+            for domain, _src_file, target, temp, sides in plan:
+                for sidecar in _WAL_SIDECARS:
+                    target.with_name(target.name + sidecar).unlink(missing_ok=True)
+                os.replace(temp, target)
+                for sc in sides:
+                    os.replace(temp.with_name(temp.name + sc), target.with_name(target.name + sc))
+                restored.append(domain)
+        except OSError as e:
+            msg = (
+                f"restore PARTIALLY applied (committed {restored}, failed on the next db: {e}). "
+                f"Cross-DB state may be inconsistent — restore from the pre-restore snapshot"
+                + (f" at {pre}" if pre else " (none taken)")
+                + " or re-run."
+            )
+            raise RestoreError(msg) from e
+        finally:
+            # On success every temp was consumed by os.replace (these unlinks no-op); on a
+            # commit-pass failure this clears the orphan temps of the failing/unreached
+            # domains.
+            for _d, _s, _t, temp, _sides in plan:
+                _unlink_staged(temp)
 
     return RestoreResult(
         restored=restored,
