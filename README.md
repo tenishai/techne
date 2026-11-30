@@ -6,11 +6,11 @@
 
 Concretely: a SQLite-backed memory store whose core is a **single local file** (`techne.db`) — yours, offline, inspectable with `sqlite3`. It gives an agent three things to be useful over time: a structured record of *what it did* (sessions + auto-detected threads), a curated record of *what it learned* (knowledge), and a stable record of *who it is and who it works with* (identity). Its self-maintenance — distilling sessions into durable memory, deduping, evidence-checking claims — runs on **the agent's own model** (no API key, no extra inference bill). Larger or team-scoped domains — documents, patterns, code — each get their own SQLite file behind a `StoreAdapter` (db-per-domain).
 
-> **New here? Start with the brochure:** [**Welcome to your new memory**](docs/welcome.md) — the friendly first-timer tour (the memory loop, the good bits you'd never find on your own, the defaults, and what's worth turning on next). This README is the reference manual; read the welcome guide first.
+> **New here? Start with the brochure:** [**Welcome to your new memory**](https://github.com/tenishai/techne/blob/main/docs/welcome.md) — the friendly first-timer tour (the memory loop, the good bits you'd never find on your own, the defaults, and what's worth turning on next). This README is the reference manual; read the welcome guide first.
 >
-> **Tour the pieces:** [`docs/modules.md`](docs/modules.md) — a short sales-pitch for each module (what it does, why it's different, how to enable it).
+> **Tour the pieces:** [`docs/modules.md`](https://github.com/tenishai/techne/blob/main/docs/modules.md) — a short sales-pitch for each module (what it does, why it's different, how to enable it).
 >
-> **Running techne day to day, or across a fleet of machines?** [**The operator guide**](docs/operator-guide.md) — the recommended hook configuration (what's on by default, what it costs, how to turn it off) and the operating habits that came from running techne ourselves: the recall rule's limits, the knowledge-row/issue reference convention, the model-pin trap, and why CLAUDE.md imports need a fallback line.
+> **Running techne day to day, or across a fleet of machines?** [**The operator guide**](https://github.com/tenishai/techne/blob/main/docs/operator-guide.md) — the recommended hook configuration (what's on by default, what it costs, how to turn it off) and the operating habits that came from running techne ourselves: the recall rule's limits, the knowledge-row/issue reference convention, the model-pin trap, and why CLAUDE.md imports need a fallback line.
 
 ---
 
@@ -36,7 +36,7 @@ outlive this tool: an operator learns *archivist, librarian, architect, codex* h
 and keeps them when a store moves from a local file to a team service, where a local
 librarian may become a shared one.
 
-**→ [The four functions](docs/four-functions.md)** — the tutorial: ask each one, read
+**→ [The four functions](https://github.com/tenishai/techne/blob/main/docs/four-functions.md)** — the tutorial: ask each one, read
 the `binding`, and watch the same call answer from a different store. Start there.
 
 `techne_recall` remains the default for *"what do we know about X"* — it escalates
@@ -45,11 +45,6 @@ and the codex by name. Address a domain by name when you already know which func
 want.
 
 ---
-
-The tenishai repos are private for now. The clone and the `pipx install` from git below
-need a GitHub account with read access to the tenishai organization, with git set up to
-use it (an SSH key, or a token through a credential helper); without that, the install
-fails at the git clone step.
 
 On Debian/Ubuntu, `venv` isn't preinstalled: `sudo apt update && sudo apt install python3-venv`.
 
@@ -61,14 +56,14 @@ pip install -e .
 techne init
 ```
 
-> **Just want to _run_ techne, not develop it?** Install a pinned release straight
-> from git — no clone, non-editable, and the Claude Code hook launcher repairs itself
-> on most interpreter changes:
+> **Just want to _run_ techne, not develop it?** Install the release from PyPI — no
+> clone, non-editable, and the Claude Code hook launcher repairs itself on most
+> interpreter changes:
 >
 > On Debian/Ubuntu, `pipx` isn't preinstalled: `sudo apt update && sudo apt install pipx` (macOS: `brew install pipx`).
 >
 > ```bash
-> pipx install "tenish-techne[recommended] @ git+https://github.com/tenishai/techne.git@v0.20.0"
+> pipx install "tenish-techne[recommended]"
 > pipx ensurepath
 > ```
 >
@@ -80,7 +75,7 @@ techne init
 > techne init
 > ```
 >
-> **Install from git, not PyPI.** The PyPI package named `techne` is a different project;
+> **The PyPI name is `tenish-techne`.** The package named `techne` is a different project;
 > `pip install techne` gets you that one. It declares none of the extras below, so pip only
 > warns about them and installs nothing extra.
 >
@@ -95,7 +90,7 @@ techne init
 > another with `pipx install --python <path-to-python> ...`, or use
 > `uv tool install --managed-python ...`; `techne init` says which case you are in.
 >
-> Upgrade later with `pipx install --force "tenish-techne[recommended] @ git+https://github.com/tenishai/techne.git@<newer-tag>"`
+> Upgrade later with `pipx install --force "tenish-techne[recommended]"`
 > (a plain `pipx install` on an already-installed techne refuses without `--force`).
 >
 > **Upgrading from 0.18.1 or earlier:** the distribution was renamed from `techne` to
@@ -185,8 +180,9 @@ techne init
 
 ## Install
 
-techne is in alpha — installed from source. The PyPI name `techne` belongs to an unrelated
-project, so a PyPI release would need a different package name; until then, install from git.
+techne is in alpha. It is on PyPI as `tenish-techne` (the PyPI name `techne` belongs to an
+unrelated project); to run it, use the `pipx install` above. The steps below install from a
+clone, for developing techne.
 
 **Requires:** Python 3.11+, git. CI runs the suite on 3.12 and 3.13 for pull requests
 and main, and the vector eval on 3.14; 3.11 is supported but not in CI.
@@ -232,9 +228,9 @@ helper allows an install unaudited, `watch`/`codex` subcommands are unavailable)
 | **`.[recommended]`**    | **`vectors` + `security`** as one bundle                      | union of those two                                 | **The blessed default** — semantic recall + `pip-audit` (an unused-by-techne helper dependency), skipping situational/experimental deps. |
 | `.[dev]`                | Test/lint toolchain                                            | `pytest`, `pytest-cov`, `pytest-xdist`, `ruff`, `litellm`        | Developing techne itself. |
 
-Combine freely — extras compose: `pip install -e ".[vectors,watch,llm]"`. For the
-non-editable pinned install, use the direct-reference form:
-`pipx install "tenish-techne[recommended] @ git+https://github.com/tenishai/techne.git@v0.20.0"`.
+Combine freely — extras compose: `pip install -e ".[vectors,watch,llm]"`. For a
+non-editable install from PyPI, name the extras on the distribution:
+`pipx install "tenish-techne[recommended]"`, or `pipx install "tenish-techne[recommended]==0.20.0"` to pin a release.
 
 **Python 3.14 note:** `fastembed` pulls in `onnxruntime` which has no 3.14 wheel yet. `techne` auto-selects `model2vec` (a numpy-only static embedding backend, no onnxruntime/torch) as the vector backend on 3.14+ instead. FTS5 search works fully on every supported Python (3.11+); vector search works via whichever backend is available.
 
@@ -282,7 +278,7 @@ techne status
 
 From there, every Claude Code session is captured, thread-summarized at session end, and queryable via the CLI or MCP tools.
 
-`techne status` also **self-checks hook registration** — if a hook is enabled in config but not actually wired into Claude Code's `settings.json`, it prints a `⚠ Hook registration drift` warning; `techne init` reconciles it. (Claude Code loads hooks at session *start*, so a newly-registered hook — e.g. [grep-assist](docs/welcome.md), on by default — fires from the *next* session, not the current one.)
+`techne status` also **self-checks hook registration** — if a hook is enabled in config but not actually wired into Claude Code's `settings.json`, it prints a `⚠ Hook registration drift` warning; `techne init` reconciles it. (Claude Code loads hooks at session *start*, so a newly-registered hook — e.g. [grep-assist](https://github.com/tenishai/techne/blob/main/docs/welcome.md), on by default — fires from the *next* session, not the current one.)
 
 `techne doctor` goes further and asks whether each subsystem is actually **working**, which
 includes two freshness checks added in 0.17.0 (#937). `codex:freshness` compares the repo's
@@ -408,7 +404,7 @@ print(techne.identity.list_entries(config.db_path, prefix="team."))
 ## MCP tools
 
 The complete agent-facing surface — 39 tools, grouped by purpose — is documented in
-**[`docs/mcp-tools.md`](docs/mcp-tools.md)**, generated from the live registry and
+**[`docs/mcp-tools.md`](https://github.com/tenishai/techne/blob/main/docs/mcp-tools.md)**, generated from the live registry and
 pinned by a test so a new tool cannot ship undocumented.
 
 With `connections` configured, `techne_recall` merges rows from the other stores into the
@@ -713,10 +709,10 @@ techne codex watch REPO [--language LIST] [--debounce-ms N]
 
 ## Domain stores (db-per-domain)
 
-`techne.db` holds **personal memory** (sessions, threads, observations, knowledge, identity). Larger or team-scoped domains live in their **own db file** beside it, behind a `StoreAdapter` — kept clean (each db carries only its own schema). Configure non-default locations under `stores:` in `~/.techne/config.yaml`; the default is `<data_dir>/<domain>.db`. Full design: [`docs/db-per-domain.md`](docs/db-per-domain.md).
+`techne.db` holds **personal memory** (sessions, threads, observations, knowledge, identity). Larger or team-scoped domains live in their **own db file** beside it, behind a `StoreAdapter` — kept clean (each db carries only its own schema). Configure non-default locations under `stores:` in `~/.techne/config.yaml`; the default is `<data_dir>/<domain>.db`. Full design: [`docs/db-per-domain.md`](https://github.com/tenishai/techne/blob/main/docs/db-per-domain.md).
 
-- **Librarian** (`librarian.db`) — **documents**: your session *transcripts* (the conversation prose, not just tool calls) and *markdown directories*. Recall returns a compact **gist card** that rides normal knowledge recall; the full document is fetched on demand via the card's pointer (a cross-db lookup). Long multi-topic transcripts get a deterministic **thread-index** gist; single-topic docs get an agent-written prose gist (`cards emit/ingest`, no API key). **New here, or setting up a teammate's machine? → [Using the Librarian](docs/librarian-guide.md)** (the documents↔cards model, getting your transcripts in, and an agent-instructions block).
-- **Architect** (`architect.db`) — the **architectural-patterns** corpus: `investigations` (lens-aware dedup, keyed `url × surveyed_by × lens`, so two reviewer lenses on one URL is a join) + the `patterns` lifted from them. Team-scope — queried directly, not folded into personal recall. A fresh store starts empty: add one pattern with `techne architect add`, or follow `techne guide investigating` to mine a repo for them. `techne architect export` writes a shareable markdown corpus and `techne architect ingest FILE.md` loads one (see [`patterns/README.md`](patterns/README.md)).
+- **Librarian** (`librarian.db`) — **documents**: your session *transcripts* (the conversation prose, not just tool calls) and *markdown directories*. Recall returns a compact **gist card** that rides normal knowledge recall; the full document is fetched on demand via the card's pointer (a cross-db lookup). Long multi-topic transcripts get a deterministic **thread-index** gist; single-topic docs get an agent-written prose gist (`cards emit/ingest`, no API key). **New here, or setting up a teammate's machine? → [Using the Librarian](https://github.com/tenishai/techne/blob/main/docs/librarian-guide.md)** (the documents↔cards model, getting your transcripts in, and an agent-instructions block).
+- **Architect** (`architect.db`) — the **architectural-patterns** corpus: `investigations` (lens-aware dedup, keyed `url × surveyed_by × lens`, so two reviewer lenses on one URL is a join) + the `patterns` lifted from them. Team-scope — queried directly, not folded into personal recall. A fresh store starts empty: add one pattern with `techne architect add`, or follow `techne guide investigating` to mine a repo for them. `techne architect export` writes a shareable markdown corpus and `techne architect ingest FILE.md` loads one (see [`patterns/README.md`](https://github.com/tenishai/techne/blob/main/patterns/README.md)).
 - **Codex** — **a code graph (experimental):** `symbols` + call/import/def-use `edges`. Reachability and blast-radius are recursive CTEs (graph queries without a graph DB; `graphqlite` is an optional future upgrade, techne#89). Real-repo ingest works — a Tree-sitter `SourceAdapter` (`techne codex index <repo>`, Python, TypeScript and Go; needs the `[codex]` extra). **One db per repo (db-per-repo, techne#209):** each indexed repo lives at `<data_dir>/codex/<slug>-<hash8>.db`, derived deterministically from the repo's absolute root — a collision between repos is practically impossible, so indexing a second repo does not bleed into the first. A pre-#209 single `codex.db` migrates to its per-repo home automatically the first time any consumer resolves a codex db. **Experimental:** the first index is **manual** (`codex index`). After that, `hooks.codex_reindex_on_edit` (on by default) re-indexes each file the agent edits; changes made outside the agent still need `codex index` / `codex index-all`, or `codex watch`.
 
 Personal `techne.db` deliberately stays raw-SQLite and local-only. techne is **SQLite-only by decision** (techne#135): the domains are isolated db files behind a thin path/schema registry, not a backend-portability seam.
@@ -742,7 +738,7 @@ reflect:
   enabled: true
 ```
 
-The [operator guide](docs/operator-guide.md#recommended-configuration) says why each
+The [operator guide](https://github.com/tenishai/techne/blob/main/docs/operator-guide.md#recommended-configuration) says why each
 default-on hook is on, what it costs, and how to turn it off.
 
 > **Operators: there is a second, higher-authority layer for the keys that decide where
@@ -1132,13 +1128,13 @@ An adapter whose class declares `supports_pull = True` also joins recall as the 
 since `sync.adapter` already admitted its code. With no `recall.order` set, `team` comes
 after the built-in sources and recall groups results by source; to keep it out of
 recall, set an order without it. See
-[docs/mcp-tools.md](docs/mcp-tools.md#choosing-what-recall-searches-and-in-what-order).
+[docs/mcp-tools.md](https://github.com/tenishai/techne/blob/main/docs/mcp-tools.md#choosing-what-recall-searches-and-in-what-order).
 
 ---
 
 ## Versioning
 
-Semantic versioning. **Full release history: [`CHANGELOG.md`](CHANGELOG.md).**
+Semantic versioning. **Full release history: [`CHANGELOG.md`](https://github.com/tenishai/techne/blob/main/CHANGELOG.md).**
 
 <details>
 <summary>Pre-0.8.0 history (now canonical in CHANGELOG.md)</summary>
@@ -1216,14 +1212,14 @@ have had AI help.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, the Developer Certificate of
+See [CONTRIBUTING.md](https://github.com/tenishai/techne/blob/main/CONTRIBUTING.md) for setup, the Developer Certificate of
 Origin sign-off every commit in a pull request needs, and the policy on AI tools. Everyone taking
-part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md). For
-questions and bug reports, see [SUPPORT.md](SUPPORT.md). Report security
-problems privately, as [SECURITY.md](SECURITY.md) describes.
+part is expected to follow the [Code of Conduct](https://github.com/tenishai/techne/blob/main/CODE_OF_CONDUCT.md). For
+questions and bug reports, see [SUPPORT.md](https://github.com/tenishai/techne/blob/main/SUPPORT.md). Report security
+problems privately, as [SECURITY.md](https://github.com/tenishai/techne/blob/main/SECURITY.md) describes.
 
 ## License
 
 Copyright (c) 2026 tenish and the techne contributors
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](https://github.com/tenishai/techne/blob/main/LICENSE).

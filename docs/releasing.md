@@ -189,8 +189,8 @@ over https, through `techne init`, the hooks, MCP and a store and recall:
 scripts/install-e2e.sh --ref vX.Y.Z
 ```
 
-Run it on the build host, not a workstation (it reads `GH_TOKEN` while the repo is
-private). CI's `install-e2e` job already ran the same steps against the PR's commit; this
+Run it on the build host, not a workstation (it reads `GH_TOKEN`).
+CI's `install-e2e` job already ran the same steps against the PR's commit; this
 run checks the tag as published.
 
 ## Repairing a release already published
