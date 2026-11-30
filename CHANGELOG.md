@@ -5,6 +5,10 @@ All notable changes to techne are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Added
+
+- **A container image on every release, at `ghcr.io/tenishai/techne` (#1427).** A new workflow, `.github/workflows/release.yml`, runs when a `vX.Y.Z` tag is pushed. It checks that the tag matches pyproject.toml's version and that the tagged commit's `ci` check passed, builds the image on an arm64 runner and on amd64, and checks each one with `scripts/check-image.sh` (the version `techne --version` reports, and an MCP `initialize` answered over stdio). It also scans for high or critical vulnerabilities that have a fix, then publishes both architectures under the tag and the short sha with an SBOM and provenance, proves the image pulls without a login, and adds the digest to the GitHub Release. A tag whose image is already published is checked, not rebuilt. `gh workflow run release.yml --ref main` is a dry run that publishes nothing. The GitHub Release is still created by hand.
+
 ### Docs
 
 - **README: what credential redaction does not catch (#1364).** A new section says redaction works by shape, lists secrets it misses (a value under an unlisted name such as `DB_PASS`, a bare value, a short `password=`, a webhook path secret), and says where a missed value goes: `observations` in `techne.db`, then anything built from it, including the outbox sync and the archivist publish lane. Known-value matching stays open in issue #1364.

@@ -140,6 +140,21 @@ Then attach the wheel and a `SHA256SUMS` file to the GitHub Release:
 gh release upload vX.Y.Z dist-1/tenish_techne-X.Y.Z-py3-none-any.whl dist-1/SHA256SUMS
 ```
 
+**9. Check the container image.** Pushing the tag in step 6 started
+`.github/workflows/release.yml`, which publishes `ghcr.io/tenishai/techne:vX.Y.Z` for amd64
+and arm64 and adds the image digest to the Release (#1427). Wait for it to finish, then
+check both:
+
+```sh
+gh run list --workflow release.yml --limit 1
+gh release view vX.Y.Z --json body --jq .body | grep -c "ghcr.io/tenishai/techne@sha256:"
+```
+
+A failed run publishes nothing; fix the cause and re-run it from the tag with
+`gh workflow run release.yml --ref vX.Y.Z`. If the Release did not exist yet when the run
+finished, the digest line is in the run's summary and a warning; add it to the Release with
+`gh release edit`.
+
 **Then verify it from the outside**, as a tag-installer would see it:
 
 ```sh

@@ -1,0 +1,268 @@
+# The release image: what a pushed vX.Y.Z tag turns into (issue #1427). Modelled on
+# tenishai/daedalus's release.yml. In order, and each step has to pass for the next to run:
+#
+#   1. the tag names the version pyproject.toml declares, and the tagged commit's `ci`
+#      check (test.yml's gate job) succeeded. This workflow does not run the suite again:
+#      a release tag is cut from a merged commit, and `ci` already ran on it.
+#   2. the arm64 image, built and run on an arm64 runner (the `arm64` job), so arm64 is
+#      proved natively before anything is pushed and on every dry run
+#   3. the image, built for this machine: `techne --version` reports the version, the MCP
+#      server answers `initialize` over stdio, and the image has no high or critical
+#      vulnerability that has a fix
+#   4. the multi-arch image, published to ghcr.io/tenishai/techne under the tag and the
+#      short commit sha, with an SBOM and build provenance attached, then pulled back
+#      anonymously to prove it is public
+#   5. the image digest, added to the GitHub Release if it exists. The Release itself is
+#      still created by hand (docs/releasing.md step 7); this job never creates one.
+#
+# To build a tag again, run this workflow from that tag (the tag must contain this file):
+#   gh workflow run release.yml --ref vX.Y.Z
+# If that tag's image is already on ghcr, the run does not build or push it again: a
+# rebuild gets a new digest, and anything pulling with `IfNotPresent` would run different
+# images under one tag. It checks, scans (reporting, not failing) and makes the SBOM of
+# the published image instead. The existence check fails the run on any answer but
+# "found" or "not found", so a registry error can't pass for a missing tag.
+#
+# A dry run, from a branch, does steps 2 and 3, makes the SBOM, and runs the existence
+# check against the version's tag, and publishes nothing:
+#   gh workflow run release.yml --ref main
+#
+# TRIGGER AUDIT (#530, tests/test_ci_workflow_triggers.py): this file has no
+# `pull_request` trigger, so the base-branch filter trap cannot apply. It runs on a pushed
+# `v*` tag and on a manual dispatch only, never on a PR, and none of its jobs has a
+# job-level `if:`.
+name: release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.repository }}-${{ github.ref_name }}
+  cancel-in-progress: false
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  gate:
+    name: tag and CI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      checks: read
+    outputs:
+      publish: ${{ steps.version.outputs.publish }}
+      tag: ${{ steps.version.outputs.tag }}
+      check_tag: ${{ steps.version.outputs.check_tag }}
+      version: ${{ steps.version.outputs.version }}
+      sha: ${{ steps.version.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: The tag names the version pyproject.toml declares (a branch is a dry run)
+        id: version
+        run: |
+          declared="$(sed -nE 's/^version = "([^"]+)"/\1/p' pyproject.toml | head -1)"
+          [ -n "$declared" ] || { echo "::error::no version in pyproject.toml"; exit 1; }
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            tag="$GITHUB_REF_NAME"
+            case "$tag" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "::error::$tag is not a vX.Y.Z tag; run this workflow from a release tag"; exit 1;; esac
+            [ "${tag#v}" = "$declared" ] || { echo "::error::tag $tag but pyproject.toml declares $declared"; exit 1; }
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            echo "check_tag=$tag" >> "$GITHUB_OUTPUT"
+          else
+            tag="dry-run"
+            echo "::notice::dry run from $GITHUB_REF_NAME: build, check and scan only; nothing is published"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "check_tag=v$declared" >> "$GITHUB_OUTPUT"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$declared" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
+
+      # A tag on a commit whose `ci` did not pass is refused. A dry run reports the state
+      # and goes on, since a branch head may not have finished CI yet.
+      - name: The commit's `ci` check succeeded
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISH: ${{ steps.version.outputs.publish }}
+        run: |
+          set -euo pipefail
+          sha="$(git rev-parse HEAD)"
+          result="$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?check_name=ci&per_page=100" \
+            --jq '[.check_runs[] | select(.status == "completed") | .conclusion] | if length == 0 then "none" elif any(. == "success") then "success" else .[0] end')"
+          echo "ci on $sha: $result"
+          if [ "$result" != success ]; then
+            if [ "$PUBLISH" = true ]; then
+              echo "::error::the tagged commit's ci check is '$result', not success; tag a commit whose CI passed"; exit 1
+            fi
+            echo "::warning::ci on this commit is '$result' (dry run, not blocking)"
+          fi
+
+  # ubuntu-24.04-arm is free while the repository is public.
+  arm64:
+    name: arm64 image
+    needs: gate
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
+
+      - name: Build the arm64 image (never pushed)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
+        with:
+          context: .
+          platforms: linux/arm64
+          load: true
+          push: false
+          pull: true
+          tags: candidate:arm64
+
+      - name: The arm64 image runs natively, reports the version and answers MCP
+        env:
+          VERSION: ${{ needs.gate.outputs.version }}
+        run: scripts/check-image.sh candidate:arm64 "$VERSION" aarch64
+
+  release:
+    name: release
+    needs: [gate, arm64]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1  # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550  # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # On a tag, `reuse` means the image is already out: check it, never push it again.
+      # On a dry run the check runs too (against the version's tag), so the first real
+      # answer from ghcr is seen before a tag; it never sets `reuse` there.
+      - name: Is this tag's image already published
+        id: published
+        shell: bash
+        env:
+          REF: ${{ env.IMAGE }}:${{ needs.gate.outputs.check_tag }}
+          PUBLISH: ${{ needs.gate.outputs.publish }}
+        run: |
+          set -euo pipefail
+          if out="$(docker buildx imagetools inspect "$REF" --format '{{json .Manifest.Digest}}' 2>inspect.err)"; then
+            digest="$(printf '%s' "$out" | tr -d '"[:space:]')"
+            case "$digest" in
+              sha256:[0-9a-f]*) ;;
+              *) echo "::error::$REF: inspect succeeded but printed no digest: $out"; exit 1;;
+            esac
+            echo "::notice::$REF is already published ($digest)"
+            echo "digest=$digest" >> "$GITHUB_OUTPUT"
+            [ "$PUBLISH" = true ] && reuse=true || reuse=false
+          elif grep -qiE ': not found|name unknown|does not exist' inspect.err; then
+            echo "$REF is not published yet"
+            reuse=false
+          else
+            echo "::error::could not tell whether $REF is published:"; cat inspect.err; exit 1
+          fi
+          echo "reuse=$reuse" >> "$GITHUB_OUTPUT"
+          if [ "$reuse" = true ]; then subject="${REF%:*}@$digest"; else subject=candidate:release; fi
+          echo "subject=$subject" >> "$GITHUB_OUTPUT"
+
+      - name: Build the image for this machine
+        if: steps.published.outputs.reuse != 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
+        with:
+          context: .
+          load: true
+          pull: true
+          tags: candidate:release
+          cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache
+
+      - name: Pull the published image to check it
+        if: steps.published.outputs.reuse == 'true'
+        run: docker pull "${{ steps.published.outputs.subject }}"
+
+      - name: The image reports the tagged version and answers MCP
+        env:
+          VERSION: ${{ needs.gate.outputs.version }}
+          SUBJECT: ${{ steps.published.outputs.subject }}
+        run: scripts/check-image.sh "$SUBJECT" "$VERSION" x86_64
+
+      # A published image is scanned and reported, never failed: nothing would be pushed,
+      # and a CVE found since the tag must not stop its release from being finished.
+      - name: No high or critical vulnerability that has a fix
+        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439  # v7.4.2
+        with:
+          image: ${{ steps.published.outputs.subject }}
+          fail-build: ${{ steps.published.outputs.reuse != 'true' }}
+          severity-cutoff: high
+          only-fixed: true
+          output-format: table
+
+      - name: SBOM
+        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c  # v0.24.3
+        with:
+          image: ${{ steps.published.outputs.subject }}
+          format: spdx-json
+          output-file: dist/techne-image-${{ needs.gate.outputs.version }}.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: Build and publish, both architectures
+        id: build
+        if: needs.gate.outputs.publish == 'true' && steps.published.outputs.reuse != 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          sbom: true
+          provenance: mode=max
+          cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache
+          cache-to: type=registry,ref=${{ env.IMAGE }}:buildcache,mode=max
+          tags: |
+            ${{ env.IMAGE }}:${{ needs.gate.outputs.tag }}
+            ${{ env.IMAGE }}:${{ needs.gate.outputs.sha }}
+
+      # The other tenishai images pull without a login. A package that came out private
+      # (a first publish can, depending on org settings) fails here instead of in a
+      # user's `docker pull`. Fix: the package's settings page, Change visibility.
+      - name: The published image pulls anonymously
+        if: needs.gate.outputs.publish == 'true'
+        env:
+          TAG: ${{ needs.gate.outputs.tag }}
+        run: |
+          set -euo pipefail
+          repo="${GITHUB_REPOSITORY,,}"
+          token="$(curl -fsS "https://ghcr.io/token?scope=repository:${repo}:pull" | jq -r .token)"
+          code="$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" \
+            -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json' \
+            "https://ghcr.io/v2/${repo}/manifests/${TAG}")"
+          [ "$code" = 200 ] || { echo "::error::anonymous pull of ${IMAGE}:${TAG} got HTTP $code; make the package public (package settings, Change visibility)"; exit 1; }
+          echo "${IMAGE}:${TAG} pulls anonymously"
+
+      - name: The image digest, on the GitHub Release if it exists
+        if: needs.gate.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.gate.outputs.tag }}
+          SHA: ${{ needs.gate.outputs.sha }}
+          DIGEST: ${{ steps.published.outputs.reuse == 'true' && steps.published.outputs.digest || steps.build.outputs.digest }}
+        run: |
+          line="Image: \`${IMAGE}@${DIGEST}\` (tags \`${TAG}\`, \`${SHA}\`; linux/amd64, linux/arm64)"
+          echo "$line" >> "$GITHUB_STEP_SUMMARY"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.spdx.json --clobber
+            gh release view "$TAG" --json body --jq .body > body.md
+            grep -qF "$DIGEST" body.md || { printf '\n\n%s\n' "$line" >> body.md; gh release edit "$TAG" --notes-file body.md; }
+          else
+            echo "::warning::no GitHub Release for $TAG yet; add this line to it when it is created: $line"
+          fi

@@ -114,17 +114,21 @@ def test_the_go_public_runbook_exists_and_the_workflow_points_at_it():
 def test_every_job_still_lives_in_this_one_workflow():
     """The blast radius of the trigger, pinned.
 
-    This file is the repo's ONLY workflow, which is precisely why the missing
-    trigger would cost every job rather than one. If a job ever moves to a second
+    test.yml is the repo's only PR workflow, which is precisely why the missing
+    trigger would cost every job rather than one. If a job ever moves to another
     workflow file, that file needs its own trigger audit — and this assertion is
     what makes someone notice, rather than discovering it from an empty Checks
-    tab on a PR that mattered.
+    tab on a PR that mattered. release.yml (#1427) is the one other file, and it
+    never runs on a PR.
     """
     # *.y*ml: Actions reads BOTH .yml and .yaml, so a *.yml glob misses half the
     # filenames a second workflow can have (#532 r2).
     workflows = sorted(p.name for p in WORKFLOW.parent.glob("*.y*ml"))
-    assert workflows == ["test.yml"], (
-        f"a second workflow appeared ({workflows}); audit its `on:` block for the "
+    # release.yml (#1427) was audited: it has no pull_request trigger, so the
+    # base-filter trap cannot reach it, and test_release_workflow_runs_only_on_tags_and_dispatch
+    # pins that. Any other file needs the same audit before it is added here.
+    assert workflows == ["release.yml", "test.yml"], (
+        f"a new workflow appeared ({workflows}); audit its `on:` block for the "
         "techne#530 base-filter trap before adding it here"
     )
 
@@ -137,6 +141,25 @@ def test_every_job_still_lives_in_this_one_workflow():
     assert set(jobs) == expected, (
         f"job set changed: {sorted(jobs)}. All of them ride this one trigger — and "
         "a new job must also be listed in `ci`'s `needs:`."
+    )
+
+
+RELEASE_WORKFLOW = WORKFLOW.parent / "release.yml"
+
+
+def test_release_workflow_runs_only_on_tags_and_dispatch():
+    """release.yml publishes an image (#1427). It must never run on a pull request,
+    where a fork could reach `packages: write`, and must never run on a branch push,
+    where every merge would publish. Only a pushed `v*` tag or a manual dispatch.
+
+    PyYAML reads the bare key `on` as the boolean True, so both spellings are looked up.
+    """
+    doc = yaml.safe_load(RELEASE_WORKFLOW.read_text())
+    on = doc.get("on", doc.get(True))
+    assert set(on) == {"push", "workflow_dispatch"}, f"release.yml triggers changed: {sorted(on)}"
+    assert on["push"] == {"tags": ["v*"]}, (
+        f"release.yml's push trigger must be tags only, got {on['push']}: a branch "
+        "filter would publish an image on every merge"
     )
 
 
