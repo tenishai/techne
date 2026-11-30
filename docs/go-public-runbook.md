@@ -1,7 +1,8 @@
 # Going public — the sequence (techne#556)
 
-**Status: PAUSED, DELIBERATELY — not stalled.** Richard's call, 2026-08-17: the
-flip waits until more milestones are complete. This is the plan, not a record.
+**Status: DONE.** The repo is public. This file is now the record of the sequence,
+not a plan; the "while the repo is private" passages below describe the state before
+the flip.
 
 **The host-specific steps are held privately and are not in this repo (#1005).**
 They name the CI host and its paths, in a file that would ship with the public
