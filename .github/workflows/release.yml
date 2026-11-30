@@ -4,8 +4,9 @@
 #   1. the tag names the version pyproject.toml declares, and the tagged commit's `ci`
 #      check (test.yml's gate job) succeeded. This workflow does not run the suite again:
 #      a release tag is cut from a merged commit, and `ci` already ran on it.
-#   2. the arm64 image, built and run on an arm64 runner (the `arm64` job), so arm64 is
-#      proved natively before anything is pushed and on every dry run
+#   2. an arm64 build of the same commit, run on an arm64 runner (the `arm64` job), so the
+#      Dockerfile is proved to work on arm64 before anything is pushed and on every dry run.
+#      The arm64 image that is pushed is a separate QEMU build in step 4.
 #   3. the image, built for this machine: `techne --version` reports the version, the MCP
 #      server answers `initialize` over stdio, and the image has no high or critical
 #      vulnerability that has a fix
@@ -91,12 +92,22 @@ jobs:
         run: |
           set -euo pipefail
           sha="$(git rev-parse HEAD)"
+          # success, pending (a run not finished yet), none (no run) or a failed conclusion.
           result="$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?check_name=ci&per_page=100" \
-            --jq '[.check_runs[] | select(.status == "completed") | .conclusion] | if length == 0 then "none" elif any(. == "success") then "success" else .[0] end')"
+            --jq '.check_runs as $r | [$r[] | select(.status == "completed") | .conclusion] as $done
+              | if any($done[]; . == "success") then "success"
+                elif any($r[]; .status != "completed") then "pending"
+                elif ($done | length) == 0 then "none" else $done[0] end')"
           echo "ci on $sha: $result"
           if [ "$result" != success ]; then
             if [ "$PUBLISH" = true ]; then
-              echo "::error::the tagged commit's ci check is '$result', not success; tag a commit whose CI passed"; exit 1
+              case "$result" in
+                pending|none)
+                  echo "::error::ci has not finished on $sha ('$result'). Do not move the tag: once ci is green, re-run with: gh workflow run release.yml --ref $GITHUB_REF_NAME" ;;
+                *)
+                  echo "::error::the tagged commit's ci check is '$result', not success. Fix it on main and release a new version; tags are never moved" ;;
+              esac
+              exit 1
             fi
             echo "::warning::ci on this commit is '$result' (dry run, not blocking)"
           fi

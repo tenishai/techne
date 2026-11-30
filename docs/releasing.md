@@ -79,7 +79,11 @@ after step 6 to catch anything CI's build couldn't see (e.g. a stale local cache
 
 **5. Merge the PR**, squash, with the PR body as the commit message.
 
-**6. Tag, annotated, and push the tag.**
+**6. Tag, annotated, and push the tag.** First wait for `ci` on main to pass for the
+squash commit from step 5 (`gh run list --workflow test.yml --branch main --limit 1`,
+about 10 minutes). `release.yml` refuses a tag whose commit has not passed `ci`; if that
+happens, leave the tag where it is and re-run it once `ci` is green with
+`gh workflow run release.yml --ref vX.Y.Z`.
 
 ```sh
 git tag -a vX.Y.Z -m "techne vX.Y.Z — <one line>"
