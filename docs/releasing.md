@@ -154,7 +154,9 @@ sha256sum dist-1/tenish_techne-X.Y.Z-py3-none-any.whl   # same hash as the wheel
 
 A different hash means the CI build and the step 8 build are not the same files; stop and
 find out why before announcing the release. A failed run is re-run from the tag:
-`gh workflow run pypi.yml --ref vX.Y.Z`.
+`gh workflow run pypi.yml --ref vX.Y.Z`. The upload needs a trusted publisher on pypi.org,
+set up once by a PyPI owner of `tenish-techne`: owner `tenishai`, repository `techne`,
+workflow `pypi.yml`, environment `pypi`. No token is stored in the repository.
 
 **Then verify it from the outside**, as a tag-installer would see it:
 
