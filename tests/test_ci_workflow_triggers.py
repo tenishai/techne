@@ -123,10 +123,15 @@ def test_every_job_still_lives_in_this_one_workflow():
     # *.y*ml: Actions reads BOTH .yml and .yaml, so a *.yml glob misses half the
     # filenames a second workflow can have (#532 r2).
     workflows = sorted(p.name for p in WORKFLOW.parent.glob("*.y*ml"))
-    assert workflows == ["test.yml"], (
-        f"a second workflow appeared ({workflows}); audit its `on:` block for the "
+    assert workflows == ["pypi.yml", "test.yml"], (
+        f"a new workflow appeared ({workflows}); audit its `on:` block for the "
         "techne#530 base-filter trap before adding it here"
     )
+    # pypi.yml (audited 2026-12-03) publishes a pushed tag. It has no pull_request
+    # trigger, so the base filter can't strand a PR, and it runs no PR's checks.
+    pypi_on = yaml.safe_load((WORKFLOW.parent / "pypi.yml").read_text())[True]
+    assert set(pypi_on) == {"push", "workflow_dispatch"}, pypi_on
+    assert set(pypi_on["push"]) == {"tags"}, pypi_on["push"]
 
     jobs = yaml.safe_load(WORKFLOW.read_text())["jobs"]
     # A new job must also be added to `ci`'s `needs:` (see
