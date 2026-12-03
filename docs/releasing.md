@@ -140,6 +140,22 @@ Then attach the wheel and a `SHA256SUMS` file to the GitHub Release:
 gh release upload vX.Y.Z dist-1/tenish_techne-X.Y.Z-py3-none-any.whl dist-1/SHA256SUMS
 ```
 
+**9. Check PyPI.** Pushing the tag in step 6 ran `.github/workflows/pypi.yml`, which builds
+the sdist and wheel at the tag with `SOURCE_DATE_EPOCH` set the same way as step 8 and
+publishes them to pypi.org as `tenish-techne` by Trusted Publishing. Nothing to run by hand;
+check that the run passed and that PyPI serves the wheel hash you built in step 8:
+
+```sh
+gh run list --workflow pypi.yml --limit 1
+curl -fsS https://pypi.org/pypi/tenish-techne/X.Y.Z/json \
+  | python3 -c 'import json,sys; [print(u["filename"], u["digests"]["sha256"]) for u in json.load(sys.stdin)["urls"]]'
+sha256sum dist-1/tenish_techne-X.Y.Z-py3-none-any.whl   # same hash as the wheel above
+```
+
+A different hash means the CI build and the step 8 build are not the same files; stop and
+find out why before announcing the release. A failed run is re-run from the tag:
+`gh workflow run pypi.yml --ref vX.Y.Z`.
+
 **Then verify it from the outside**, as a tag-installer would see it:
 
 ```sh
