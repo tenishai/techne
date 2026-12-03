@@ -1547,3 +1547,53 @@ def test_dco_check_fails_a_mismatched_signoff_address(tmp_path):
         ),
     )
     assert r.returncode == 1, r.stdout + r.stderr
+
+
+PYPI = WORKFLOW.parent / "pypi.yml"
+
+
+def test_pypi_publishes_only_a_tag_by_trusted_publishing():
+    """Each guard pypi.yml's header promises, pinned so deleting it fails here."""
+    doc = yaml.safe_load(PYPI.read_text())
+    assert doc.get("permissions") == {"contents": "read"}, "the workflow default mints no OIDC token"
+    jobs = doc["jobs"]
+    oidc = [name for name, job in jobs.items() if job.get("permissions", {}).get("id-token")]
+    assert oidc == ["pypi"], f"only the pypi job may mint an OIDC token, not {oidc}"
+    pypi = jobs["pypi"]
+    assert pypi["environment"]["name"] == "pypi", "the trusted publisher names this environment"
+    publish = [s for s in pypi["steps"] if s.get("uses", "").startswith("pypa/gh-action-pypi-publish@")]
+    assert len(publish) == 1
+    step = publish[0]
+    assert step.get("if") == "github.ref_type == 'tag'", "a dry run never uploads"
+    assert re.fullmatch(r"pypa/gh-action-pypi-publish@[0-9a-f]{40}", step["uses"]), "pinned by sha"
+    assert not {"password", "user"} & set(step.get("with", {})), "Trusted Publishing takes no token"
+    names = [s.get("name", s.get("uses", "")) for s in pypi["steps"]]
+    assert names.index(step["name"]) == len(names) - 1, "publishing is the last step"
+
+
+def _pypi_version_step() -> str:
+    [step] = [s for s in yaml.safe_load(PYPI.read_text())["jobs"]["pypi"]["steps"]
+              if s.get("name", "").startswith("The tag names the version")]
+    return step["run"]
+
+
+@pytest.mark.parametrize(
+    ("ref_type", "ref_name", "ok"),
+    [
+        ("tag", "v1.2.3", True),
+        ("tag", "v1.2.4", False),  # pyproject.toml declares another version
+        ("tag", "release-1.2.3", False),  # not a vX.Y.Z tag
+        ("branch", "main", True),  # a dry run checks no tag
+    ],
+)
+def test_pypi_refuses_a_tag_pyproject_toml_does_not_declare(tmp_path, ref_type, ref_name, ok):
+    (tmp_path / "pyproject.toml").write_text('[project]\nname = "tenish-techne"\nversion = "1.2.3"\n')
+    env_file = tmp_path / "github_env"
+    proc = subprocess.run(
+        ["bash", "-e", "-c", _pypi_version_step()], cwd=tmp_path, capture_output=True, text=True,
+        env={"PATH": os.environ["PATH"], "GITHUB_REF_TYPE": ref_type, "GITHUB_REF_NAME": ref_name,
+             "GITHUB_ENV": str(env_file)},
+    )
+    assert (proc.returncode == 0) is ok, proc.stdout + proc.stderr
+    if ok:
+        assert env_file.read_text() == "VERSION=1.2.3\n"
