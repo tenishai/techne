@@ -5,6 +5,10 @@ All notable changes to techne are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Added
+
+- **A release tag publishes the package to PyPI.** A new `.github/workflows/pypi.yml` runs on a pushed `vX.Y.Z` tag: it checks the tag against `pyproject.toml`, builds the sdist and wheel with `SOURCE_DATE_EPOCH` at the commit time, runs `twine check --strict`, and publishes them to `tenish-techne` by Trusted Publishing. Before this, a version reached PyPI only when someone uploaded it by hand.
+
 ### Docs
 
 - **README: what credential redaction does not catch (#1364).** A new section says redaction works by shape, lists secrets it misses (a value under an unlisted name such as `DB_PASS`, a bare value, a short `password=`, a webhook path secret), and says where a missed value goes: `observations` in `techne.db`, then anything built from it, including the outbox sync and the archivist publish lane. Known-value matching stays open in issue #1364.
