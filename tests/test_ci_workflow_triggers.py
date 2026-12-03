@@ -1594,6 +1594,7 @@ def _pypi_build_step(prefix: str) -> str:
         ("tag", "v1.2.3", True),
         ("tag", "v1.2.4", False),  # pyproject.toml declares another version
         ("tag", "release-1.2.3", False),  # not a vX.Y.Z tag
+        ("tag", "1.2.3", False),  # the declared version, but no v: only the format check stops it
         ("branch", "main", True),  # a dry run checks no tag
     ],
 )
@@ -1627,8 +1628,11 @@ def test_pypi_refuses_a_tag_that_is_not_on_main(tmp_path, tag_main, ok):
     if not tag_main:
         git("checkout", "-q", "-b", "side")
         git("commit", "-q", "--allow-empty", "-m", "never merged")
+    [step] = [s for s in yaml.safe_load(PYPI.read_text())["jobs"]["build"]["steps"]
+              if s.get("name", "").startswith("A tag points at a commit on main")]
+    assert step.get("if") == "github.ref_type == 'tag'", "a dry run from a branch isn't on main"
     proc = subprocess.run(
-        ["bash", "-e", "-c", _pypi_build_step("A tag points at a commit on main")],
+        ["bash", "-e", "-c", step["run"]],
         cwd=tmp_path, capture_output=True, text=True,
         env={"PATH": os.environ["PATH"], "GITHUB_REF_NAME": "v1.2.3"},
     )
