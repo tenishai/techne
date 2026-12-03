@@ -2,7 +2,8 @@
 #
 #   1. the tag names the version pyproject.toml declares
 #   2. the sdist and wheel, built at the tag with SOURCE_DATE_EPOCH set to the commit time
-#      (so a re-run builds the same files), checked with `twine check --strict`
+#      (so a re-run builds the same wheel; the sdist keeps file mtimes, so its hash can
+#      differ), checked with `twine check --strict`
 #   3. both published to PyPI by Trusted Publishing
 #
 # This workflow does not run the tests: a tag is cut from a main commit whose CI passed.
