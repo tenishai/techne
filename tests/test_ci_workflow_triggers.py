@@ -1560,7 +1560,12 @@ def test_pypi_publishes_only_a_tag_by_trusted_publishing():
     jobs = doc["jobs"]
     oidc = [name for name, job in jobs.items() if job.get("permissions", {}).get("id-token")]
     assert oidc == ["pypi"], f"only the pypi job may mint an OIDC token, not {oidc}"
-    pypi = jobs["pypi"]
+    build, pypi = jobs["build"], jobs["pypi"]
+    assert build["permissions"] == {"contents": "read"}, "the build runs unpinned code: no token"
+    assert pypi["needs"] == ["build"]
+    # The publishing job runs no script of its own, so no build dependency runs where the
+    # OIDC token can be minted (pypa/gh-action-pypi-publish's README).
+    assert [s for s in pypi["steps"] if "run" in s] == []
     assert pypi["environment"]["name"] == "pypi", "the trusted publisher names this environment"
     action = "pypa/gh-action-pypi-publish@"
     publish = [s for s in pypi["steps"] if s.get("uses", "").startswith(action)]
@@ -1574,8 +1579,12 @@ def test_pypi_publishes_only_a_tag_by_trusted_publishing():
 
 
 def _pypi_version_step() -> str:
-    [step] = [s for s in yaml.safe_load(PYPI.read_text())["jobs"]["pypi"]["steps"]
-              if s.get("name", "").startswith("The tag names the version")]
+    return _pypi_build_step("The tag names the version")
+
+
+def _pypi_build_step(prefix: str) -> str:
+    [step] = [s for s in yaml.safe_load(PYPI.read_text())["jobs"]["build"]["steps"]
+              if s.get("name", "").startswith(prefix)]
     return step["run"]
 
 
@@ -1600,3 +1609,27 @@ def test_pypi_refuses_a_tag_pyproject_toml_does_not_declare(tmp_path, ref_type, 
     assert (proc.returncode == 0) is ok, proc.stdout + proc.stderr
     if ok:
         assert env_file.read_text() == "VERSION=1.2.3\n"
+
+
+@pytest.mark.parametrize(("tag_main", "ok"), [(True, True), (False, False)])
+def test_pypi_refuses_a_tag_that_is_not_on_main(tmp_path, tag_main, ok):
+    """A tag on a commit main doesn't contain would publish code CI never ran."""
+    if not shutil.which("git"):
+        pytest.skip("needs git")
+
+    def git(*args):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+                       cwd=tmp_path, check=True, capture_output=True)
+
+    git("init", "-q", "-b", "main")
+    git("commit", "-q", "--allow-empty", "-m", "on main")
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+    if not tag_main:
+        git("checkout", "-q", "-b", "side")
+        git("commit", "-q", "--allow-empty", "-m", "never merged")
+    proc = subprocess.run(
+        ["bash", "-e", "-c", _pypi_build_step("A tag points at a commit on main")],
+        cwd=tmp_path, capture_output=True, text=True,
+        env={"PATH": os.environ["PATH"], "GITHUB_REF_NAME": "v1.2.3"},
+    )
+    assert (proc.returncode == 0) is ok, proc.stdout + proc.stderr

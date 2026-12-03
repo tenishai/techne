@@ -1,16 +1,22 @@
 # The package on PyPI: what a pushed vX.Y.Z tag turns into, as tenish-techne.
 #
-#   1. the tag names the version pyproject.toml declares
+#   1. the tag names the version pyproject.toml declares, and points at a commit on main
 #   2. the sdist and wheel, built at the tag with SOURCE_DATE_EPOCH set to the commit time
-#      (so a re-run builds the same wheel; the sdist keeps file mtimes, so its hash can
-#      differ), checked with `twine check --strict`
+#      (hatchling then builds the same files on a re-run with the same hatchling), checked
+#      with `twine check --strict`
 #   3. both published to PyPI by Trusted Publishing
 #
-# This workflow does not run the tests: a tag is cut from a main commit whose CI passed.
+# This workflow does not run the tests: a tag is cut from a main commit whose CI passed,
+# and step 1 refuses a tag that isn't on main.
 #
-# PyPI trusts this repository, pypi.yml and the `pypi` environment for tenish-techne, and this
-# job alone has `id-token: write`. No PyPI token is stored here. skip-existing lets a
-# re-run of a published tag pass. A dry run from a branch builds and checks only:
+# Two jobs, as pypa's publish action asks. `build` checks, builds and runs twine with only
+# `contents: read`: `uv build` and `twine` fetch unpinned packages from PyPI, and none of
+# that code may run where an upload token can be minted. `pypi` holds `id-token: write`,
+# runs in the `pypi` environment, and only downloads `build`'s files and
+# publishes them, on a tag only. (techne gives no job a job-level `if:`; the publish step
+# carries the tag guard.) PyPI trusts this repository, pypi.yml and the `pypi` environment for
+# tenish-techne. No PyPI token is stored here. skip-existing lets a re-run of a published
+# tag pass. A dry run from a branch builds and checks only:
 #   gh workflow run pypi.yml --ref main
 name: pypi
 on:
@@ -23,18 +29,17 @@ concurrency:
   group: pypi-${{ github.ref_name }}
   cancel-in-progress: false
 jobs:
-  pypi:
-    name: PyPI
+  build:
+    name: PyPI build
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    environment:
-      name: pypi
-      url: https://pypi.org/p/tenish-techne
     permissions:
       contents: read
-      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2  # v10.3.3
 
@@ -51,6 +56,13 @@ jobs:
           fi
           echo "VERSION=$declared" >> "$GITHUB_ENV"
 
+      - name: A tag points at a commit on main
+        if: github.ref_type == 'tag'
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor HEAD origin/main \
+            || { echo "::error::$GITHUB_REF_NAME is not on main; tag a merged main commit"; exit 1; }
+
       - name: Build the sdist and wheel, and check them
         run: |
           set -euo pipefail
@@ -62,6 +74,29 @@ jobs:
           [ "$(ls dist | wc -l)" -eq 2 ] || { echo "::error::dist holds more than the sdist and wheel"; exit 1; }
           uvx twine check --strict dist/*
           (cd dist && sha256sum -- *) | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: python-dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  pypi:
+    name: PyPI
+    needs: [build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: pypi
+      url: https://pypi.org/p/tenish-techne
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: python-dist
+          path: dist/
 
       - name: Publish to PyPI (a tag only)
         if: github.ref_type == 'tag'

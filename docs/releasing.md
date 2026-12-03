@@ -142,7 +142,9 @@ gh release upload vX.Y.Z dist-1/tenish_techne-X.Y.Z-py3-none-any.whl dist-1/SHA2
 
 **9. Check PyPI.** Pushing the tag in step 6 ran `.github/workflows/pypi.yml`, which builds
 the sdist and wheel at the tag with `SOURCE_DATE_EPOCH` set the same way as step 8 and
-publishes them to pypi.org as `tenish-techne` by Trusted Publishing. Nothing to run by hand;
+publishes them to pypi.org as `tenish-techne` by Trusted Publishing. It refuses a tag that
+isn't on main, and builds in a job that has no upload token, so the build's unpinned
+dependencies can't publish anything. Nothing to run by hand;
 check that the run passed and that PyPI serves the wheel hash you built in step 8:
 
 ```sh
