@@ -1563,6 +1563,7 @@ def test_pypi_publishes_only_a_tag_by_trusted_publishing():
     build, pypi = jobs["build"], jobs["pypi"]
     assert build["permissions"] == {"contents": "read"}, "the build runs unpinned code: no token"
     assert pypi["needs"] == ["build"]
+    assert pypi["permissions"] == {"id-token": "write"}, "the token, and nothing beside it"
     # The publishing job runs no script of its own, so no build dependency runs where the
     # OIDC token can be minted (pypa/gh-action-pypi-publish's README).
     assert [s for s in pypi["steps"] if "run" in s] == []
