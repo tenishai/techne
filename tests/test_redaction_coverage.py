@@ -176,6 +176,8 @@ DYNAMIC_SITES: dict[tuple[str, str], str] = {
     ("techne/core/librarian.py", "INSERT OR IGNORE INTO documents ({})"): "one-time copy of documents rows that were redacted when first stored (migrate_documents_to_librarian)",
     ("techne/core/migrator.py", "INSERT INTO {}({}) SELECT"): "FTS rebuild from an existing table: copies stored text, adds none",
     ("techne/core/patterns.py", "UPDATE patterns SET {}"): "architect store (exempt); columns come from a fixed allowlist of enums and ids",
+    ("techne/core/pattern_share.py", "INSERT INTO {} ({}) VALUES ({})"): "architect store (exempt): copies rows of the five architect tables from a share directory; table names are a fixed tuple and columns are checked against PRAGMA table_info",
+    ("techne/core/pattern_share.py", "UPDATE {} SET {} WHERE {}"): "architect store (exempt): merges a share directory's row into the same architect table; table names are a fixed tuple and columns are checked against PRAGMA table_info",
     ("techne/core/scrub.py", "UPDATE {} SET {} = ?"): "the scrub pass itself: writes redact_credentials output",
     ("techne/core/search.py", "INSERT INTO {}(rowid, embedding)"): "vector rows (rowid, blob): no text",
     ("techne/core/state.py", "UPDATE sessions SET {}"): "session end/summary writers: the summary value goes through redact_credentials in the same function",
