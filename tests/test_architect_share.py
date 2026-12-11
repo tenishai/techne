@@ -592,3 +592,23 @@ def test_each_rank_beats_the_column_tie_break(table, ahead, behind, col):
     for a, b in ((ahead, behind), (behind, ahead)):
         m = _merge(table, a, b)
         assert m[col] == ahead[col], (a, b, m)
+
+
+@pytest.mark.parametrize(
+    "text, match",
+    [
+        ("{not json", "not valid JSON"),
+        ("[1]", "expected a JSON object"),
+        ('{"format": "something-else", "version": 1}', "expected 'techne-architect-share'"),
+        ('{"format": "techne-architect-share", "version": "two"}', "not a number"),
+    ],
+)
+def test_a_bad_format_file_is_refused_by_name(full, tmp_path, text, match):
+    out = tmp_path / "share"
+    export_dir(full, out)
+    (out / "FORMAT.json").write_text(text)
+    fresh = _db(tmp_path / "b.db")
+    with pytest.raises(ShareFormatError, match=match) as e:
+        import_dir(fresh, out)
+    assert "FORMAT.json" in str(e.value)
+    assert all(not v for v in _rows(fresh).values())

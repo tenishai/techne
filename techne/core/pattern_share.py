@@ -160,10 +160,19 @@ def _read_format(in_dir: Path, local_version: int) -> None:
     p = in_dir / "FORMAT.json"
     if not p.is_file():
         raise ShareFormatError(f"{in_dir} has no FORMAT.json; not an architect share directory")
-    fmt = json.loads(p.read_text(encoding="utf-8"))
+    try:
+        fmt = json.loads(p.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        raise ShareFormatError(f"{p}: not valid JSON ({e})") from e
+    if not isinstance(fmt, dict):
+        raise ShareFormatError(f"{p}: expected a JSON object")
+    try:
+        version = int(fmt.get("version", 0))
+    except (TypeError, ValueError) as e:
+        raise ShareFormatError(f"{p}: version {fmt.get('version')!r} is not a number") from e
     if fmt.get("format") != FORMAT_NAME:
         raise ShareFormatError(f"{p}: format {fmt.get('format')!r}, expected {FORMAT_NAME!r}")
-    if int(fmt.get("version", 0)) > FORMAT_VERSION:
+    if version > FORMAT_VERSION:
         raise ShareFormatError(
             f"{p}: format version {fmt.get('version')} is newer than this techne reads "
             f"({FORMAT_VERSION}); upgrade techne"
