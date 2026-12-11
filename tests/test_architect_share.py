@@ -88,11 +88,57 @@ def full(tmp_path, home):
         verdict="skip-with-flag",
         skip_reason="thin",
     )
+    # Give every column a value that is neither NULL nor its schema default somewhere,
+    # so a column dropped on export or import cannot be refilled by the default and
+    # pass unnoticed (Temperance, PR 1440 round 3).
+    conn = plain_connect(db)
+    try:
+        with conn:
+            conn.execute(
+                "UPDATE investigations SET summary='a summary', maturity='alpha', "
+                "lens='security', surveyed_by='kai' WHERE url='https://github.com/x/skipped'"
+            )
+            conn.execute(
+                "UPDATE patterns SET lens_kind='security', confidence='high', "
+                "source_commit='0123abc', valid_at='2026-06-27', "
+                "created_at='2026-01-02 03:04:05' WHERE id=?",
+                (b,),
+            )
+            conn.execute("UPDATE pattern_applies SET origin='curated' WHERE pattern_id=?", (b,))
+            conn.execute(
+                "UPDATE pattern_relations SET dst_pattern_id=?, kind='extends', "
+                "resolution_status='resolved' WHERE src_pattern_id=?",
+                (c, b),
+            )
+            conn.execute(
+                "UPDATE pattern_outcomes SET kind='pr', state='shipped', "
+                "recorded_at='2026-12-01', note='merged' WHERE pattern_id=?",
+                (b,),
+            )
+    finally:
+        conn.close()
     return db
+
+
+def _undefaulted_columns(db):
+    """Columns of the five tables where every row is NULL or the schema default."""
+    conn = plain_connect(db)
+    try:
+        bare = []
+        for t in TABLES:
+            rows = [dict(r) for r in conn.execute(f"SELECT * FROM {t}")]
+            for info in conn.execute(f"PRAGMA table_info({t})"):
+                col, default = info[1], (info[4] or "").strip("'")
+                if all(r[col] is None or str(r[col]) == default for r in rows):
+                    bare.append(f"{t}.{col}")
+        return bare
+    finally:
+        conn.close()
 
 
 def test_round_trip_into_an_empty_store_reproduces_every_table(full, tmp_path):
     assert all(_rows(full)[t] for t in TABLES), "the fixture must exercise every table"
+    assert not _undefaulted_columns(full), "a column left at its default would round-trip by luck"
     out = tmp_path / "share"
     export_dir(full, out)
     fresh = _db(tmp_path / "b.db")
