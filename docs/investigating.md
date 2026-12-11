@@ -467,7 +467,9 @@ across the tree before calling it missing.
 
 ### 5. Write
 
-- **skip** — nothing.
+- **skip** — nothing in the store. Delete the clone from step 2 anyway: a skip never
+  reaches step 4.5, and a clone left in scratch keeps its `AGENTS.md` for the next
+  session that opens there.
 - **skip-with-flag** — record the URL, today's date, and the one-line reason. The reason
   must contain at least one of: a `[[wikilink]]` to the pattern that covers it; a
   `path::symbol` or `file:line` you actually read; or an explicit availability or
