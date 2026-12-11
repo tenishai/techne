@@ -688,7 +688,7 @@ techne architect search QUERY
 techne architect show PATTERN_ID
 techne architect export [-o FILE]          # regenerate shareable architectural-patterns.md
 techne architect export --dir DIR          # every row as one JSON file each, for a shared repo
-techne architect import DIR                # merge such a directory in by id (never deletes)
+techne architect import DIR                # merge it in by id or row key (never deletes)
 techne architect related PATTERN_ID        # patterns linked via [[wikilink]] edges
 techne architect applies TARGET            # patterns tagged as applying to TARGET
 techne architect backfill                  # re-derive the relation/applies graph (idempotent)

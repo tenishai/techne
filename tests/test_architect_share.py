@@ -293,3 +293,137 @@ def test_snapshot_ignores_insertion_order_of_keyless_rows(tmp_path, home):
         finally:
             conn.close()
     assert store_snapshot(a) == store_snapshot(b)
+
+
+# --- each merge rule, with two different values for one key, in both import orders ---
+
+
+def _set(db, sql, args=()):
+    conn = plain_connect(db)
+    try:
+        conn.execute(sql, args)
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def _one(db, sql, args=()):
+    conn = plain_connect(db)
+    try:
+        return conn.execute(sql, args).fetchone()[0]
+    finally:
+        conn.close()
+
+
+def _diverge_then_sync(tmp_path, edit_a, edit_b, first):
+    """Two homes share one base, each edits the same row its own way, then they sync
+    through one directory with `first` going first. Returns both stores."""
+    shared = tmp_path / f"share-{first}"
+    a = _db(tmp_path / f"a-{first}.db")
+    b = _db(tmp_path / f"b-{first}.db")
+    pid = _mk(a, "Rule Gauge")
+    add_relation(a, src_pattern_id=pid, dst_name="Missing Gauge")
+    record_outcome(a, pattern_id=pid, ref="tenishai/techne#1", kind="issue", state="filed")
+    tag_pattern(a, pid, applies=["kobo"])
+    export_dir(a, shared)
+    import_dir(b, shared)
+    edit_a(a, pid)
+    edit_b(b, pid)
+    order = (a, b, a) if first == "a" else (b, a, b)
+    for db in order:
+        import_dir(db, shared)
+        export_dir(db, shared)
+    assert _rows(a) == _rows(b)
+    return a, pid
+
+
+@pytest.mark.parametrize("first", ["a", "b"])
+def test_excluded_applies_beats_curated(tmp_path, home, first):
+    # origin is the only non-key column, and body < curated < excluded alphabetically,
+    # so the canonical tie-break agrees with the rank here: this pins the outcome, not
+    # the rank.
+    def excl(db, pid):
+        _set(
+            db,
+            "UPDATE pattern_applies SET origin='excluded' WHERE pattern_id=? AND target='kobo'",
+            (pid,),
+        )
+
+    def cur(db, pid):
+        _set(
+            db,
+            "UPDATE pattern_applies SET origin='curated' WHERE pattern_id=? AND target='kobo'",
+            (pid,),
+        )
+
+    a, pid = _diverge_then_sync(tmp_path, excl, cur, first)
+    q = "SELECT origin FROM pattern_applies WHERE pattern_id=? AND target='kobo'"
+    assert _one(a, q, (pid,)) == "excluded"
+
+
+@pytest.mark.parametrize("first", ["a", "b"])
+def test_resolved_relation_beats_unresolved(tmp_path, home, first):
+    def resolve(db, pid):
+        _set(
+            db,
+            "UPDATE pattern_relations SET resolution_status='resolved' WHERE src_pattern_id=?",
+            (pid,),
+        )
+
+    a, pid = _diverge_then_sync(tmp_path, lambda db, p: None, resolve, first)
+    q = "SELECT resolution_status FROM pattern_relations WHERE src_pattern_id=?"
+    assert _one(a, q, (pid,)) == "resolved"
+
+
+@pytest.mark.parametrize("first", ["a", "b"])
+def test_shipped_outcome_beats_filed(tmp_path, home, first):
+    def ship(db, pid):
+        # A note on the shipped row makes its canonical JSON the smaller one ("..." sorts
+        # before null), so only the state rank lets it win.
+        _set(
+            db,
+            "UPDATE pattern_outcomes SET state='shipped', note='done' WHERE pattern_id=?",
+            (pid,),
+        )
+
+    a, pid = _diverge_then_sync(tmp_path, ship, lambda db, p: None, first)
+    assert _one(a, "SELECT state FROM pattern_outcomes WHERE pattern_id=?", (pid,)) == "shipped"
+
+
+@pytest.mark.parametrize("first", ["a", "b"])
+def test_later_survey_beats_earlier(tmp_path, home, first):
+    inv = "(SELECT investigation_id FROM patterns WHERE id=?)"
+
+    def resurvey(db, pid):
+        # skip_reason set on the later survey makes its canonical JSON the smaller one,
+        # so only the surveyed_at rule lets it win.
+        _set(
+            db,
+            "UPDATE investigations SET surveyed_at='2026-12-01', verdict='skip-with-flag', "
+            f"skip_reason='thin' WHERE id={inv}",
+            (pid,),
+        )
+
+    a, pid = _diverge_then_sync(tmp_path, lambda db, p: None, resurvey, first)
+    conn = plain_connect(a)
+    try:
+        got = conn.execute(
+            f"SELECT surveyed_at, verdict FROM investigations WHERE id={inv}", (pid,)
+        )
+        assert tuple(got.fetchone()) == ("2026-12-01", "skip-with-flag")
+    finally:
+        conn.close()
+
+
+@pytest.mark.parametrize("first", ["a", "b"])
+def test_supersession_and_topic_converge_in_either_order(tmp_path, home, first):
+    def sup(db, pid):
+        new = _mk(db, "Rule Successor")
+        supersede(db, old_id=pid, new_id=new, absorbed="all")
+
+    def topic(db, pid):
+        tag_pattern(db, pid, topic="policy-enforcement")
+
+    a, pid = _diverge_then_sync(tmp_path, sup, topic, first)
+    p = get_pattern(a, pid)
+    assert (p["status"], p["absorbed"]) == ("superseded", "all")
