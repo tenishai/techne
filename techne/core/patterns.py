@@ -2048,7 +2048,8 @@ def store_snapshot(db_path: Path) -> str:
     `dedup_url` exists precisely because a `skip-with-flag` with no pattern row is the
     population worth protecting.
 
-    So: every column of `patterns`, plus a second pass over `investigations`. Columns
+    So: every column of `patterns`, plus passes over `investigations` and
+    `pattern_outcomes` (the latter added for issue #807). In all three, columns
     are hashed sorted by name and rows ordered by every column, so the digest depends
     on the rows alone, not on insertion order or a column's physical position (issue
     #1366). `pattern_relations`,

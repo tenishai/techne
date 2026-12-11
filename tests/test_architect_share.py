@@ -499,10 +499,10 @@ def test_merge_is_order_free_and_a_fixed_point():
     from techne.core.pattern_share import _merge
 
     values = [None, "aa", "zz"]
-    cols = ["lens_kind", "status", "topic", "absorbed"]
+    statuses = [None, "active", "superseded", "retired", "zz"]  # rank 0, 0, 1, 1, unknown
     rows = [
-        {"id": "p", **dict(zip(cols, combo))}
-        for combo in itertools.product(values + ["active", "retired"], values, values, values)
+        {"id": "p", "status": s, "lens_kind": k, "topic": t, "absorbed": a}
+        for s, k, t, a in itertools.product(statuses, values, values, values)
     ]
     for a, b in itertools.product(rows, repeat=2):
         m = _merge("patterns", a, b)
