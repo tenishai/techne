@@ -322,7 +322,7 @@ GUIDE_STUBS = {
     # is a prefix plus a wildcard, and git reads options AFTER the URL, so even
     # `git clone --depth 1 --quiet https://github.com/*` admits a trailing
     # `-c credential.helper=!…` or `--template=…`, both of which run commands. A deny
-    # list of git options would be a hand-kept list again. Step 4.5's clone prompts
+    # list of git options would be a hand-kept list again. Step 2's clone prompts
     # once per investigation (one clone of the repo, which every keeper is then read
     # from), which is the moment the operator should see it.
     "investigate-url": ("investigating", "URL and context", ()),

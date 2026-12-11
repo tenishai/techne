@@ -467,6 +467,10 @@ across the tree before calling it missing.
 
 ### 5. Write
 
+Whatever the verdict, delete the step-2 clone before you write. A skip or a
+skip-with-flag never reaches step 4.5, and a clone left in scratch keeps its
+`AGENTS.md` for the next session that opens there.
+
 - **skip** — nothing.
 - **skip-with-flag** — record the URL, today's date, and the one-line reason. The reason
   must contain at least one of: a `[[wikilink]]` to the pattern that covers it; a
