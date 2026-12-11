@@ -1,0 +1,222 @@
+"""Share the architect corpus through a directory: one JSON file per row (issue #1366).
+
+`export_patterns_md` writes the markdown that `ingest` reads, so it carries only what
+that format has fields for (name, source, surveyed date, body, skip reasons). Ids,
+topics, applies, relations, outcomes and every superseded or retired pattern are lost.
+This module is the lossless form, meant for a git repo several operators share.
+
+LAYOUT. Under the directory:
+
+    FORMAT.json                  format name, format version, architect schema version
+    investigations/<id>.json     one per investigations row
+    patterns/<id>.json           one per patterns row, every column
+    applies/<key>.json           pattern_applies
+    relations/<key>.json         pattern_relations
+    outcomes/<key>.json          pattern_outcomes
+
+A file holds one row as JSON with sorted keys, so the same row always writes the same
+bytes. Side tables have composite keys, so their file name is a hash of the key columns.
+Files are never deleted by export: a row removed locally stays in the shared directory.
+
+IMPORT is an id-keyed merge into the local store. It never deletes a row and never
+recomputes an id. When a file and a local row share a key and differ, `_merge` picks a
+winner with a rule that does not depend on which side is local, then fills the
+winner's empty columns from the loser. Both homes therefore reach the same row whatever
+order they import in, which is what lets two stores converge through one repo. The
+order that keeps git conflict-free is: pull, import, export, commit, push. After the
+import the export writes the merged row, which is the same bytes the other home writes.
+
+Status only moves forward: a superseded or retired pattern never becomes active again
+through an import. So `unsupersede` in one home does not travel; re-run it after import.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+from pathlib import Path
+
+from techne.core.stores import plain_connect
+
+log = logging.getLogger(__name__)
+
+FORMAT_NAME = "techne-architect-share"
+FORMAT_VERSION = 1
+
+# table -> (subdirectory, key columns). Order matters for import: a pattern references
+# its investigation, and the side tables reference patterns.
+TABLES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    ("investigations", "investigations", ("id",)),
+    ("patterns", "patterns", ("id",)),
+    ("pattern_applies", "applies", ("pattern_id", "target")),
+    ("pattern_relations", "relations", ("src_pattern_id", "dst_name", "kind")),
+    ("pattern_outcomes", "outcomes", ("pattern_id", "ref")),
+)
+
+# How far a row has moved; the further one wins a merge. Unknown values rank 0.
+_RANKS: dict[str, tuple[str, dict[str, int]]] = {
+    "patterns": ("status", {"active": 0, "superseded": 1, "retired": 1}),
+    "pattern_applies": ("origin", {"body": 0, "curated": 1, "excluded": 2}),
+    "pattern_relations": ("resolution_status", {"unresolved": 0, "resolved": 1}),
+    "pattern_outcomes": ("state", {"filed": 0, "shipped": 1, "rejected": 1}),
+}
+
+
+class ShareFormatError(ValueError):
+    """The directory has a format, or a column, this techne cannot read without loss."""
+
+
+def _canonical(row: dict) -> str:
+    return json.dumps(row, sort_keys=True, ensure_ascii=False)
+
+
+def _file_name(key_cols: tuple[str, ...], row: dict) -> str:
+    if key_cols == ("id",):
+        return f"{row['id']}.json"
+    raw = "\x1f".join(str(row[c]) for c in key_cols)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16] + ".json"
+
+
+def _columns(conn, table: str) -> list[str]:
+    return [r[1] for r in conn.execute(f"PRAGMA table_info({table})")]
+
+
+def _schema_version(conn) -> int:
+    return int(conn.execute("PRAGMA user_version").fetchone()[0])
+
+
+def _sort_key(table: str, row: dict) -> tuple:
+    col, ranks = _RANKS.get(table, ("", {}))
+    rank = ranks.get(row.get(col) or "", 0) if col else 0
+    if table == "investigations":
+        return (row.get("surveyed_at") or "", _canonical(row))
+    return (rank, _canonical(row))
+
+
+def _merge(table: str, a: dict, b: dict) -> dict:
+    """The row both homes agree on, whichever side is local.
+
+    The winner is the row that has moved further (status, origin, resolution, state),
+    or for an investigation the later `surveyed_at`; a tie goes to the larger canonical
+    JSON, an arbitrary but shared choice. The winner's empty columns are then filled
+    from the other row, so a topic set in one home and a supersession made in the other
+    both survive.
+    """
+    win, lose = (a, b) if _sort_key(table, a) >= _sort_key(table, b) else (b, a)
+    merged = dict(win)
+    for k, v in lose.items():
+        if merged.get(k) is None and v is not None:
+            merged[k] = v
+    return merged
+
+
+def export_dir(db_path: Path, out_dir: Path) -> dict[str, int]:
+    """Write every row of the five architect tables under `out_dir`. Returns files
+    written (new or changed) per table; an unchanged file is not rewritten."""
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    conn = plain_connect(db_path)
+    try:
+        version = _schema_version(conn)
+        written: dict[str, int] = {}
+        for table, sub, key_cols in TABLES:
+            d = out_dir / sub
+            d.mkdir(exist_ok=True)
+            n = 0
+            for r in conn.execute(f"SELECT * FROM {table}"):
+                row = dict(r)
+                text = json.dumps(row, sort_keys=True, ensure_ascii=False, indent=2) + "\n"
+                p = d / _file_name(key_cols, row)
+                if not p.exists() or p.read_text(encoding="utf-8") != text:
+                    p.write_text(text, encoding="utf-8")
+                    n += 1
+            written[table] = n
+            log.debug("architect share export: %s %d written", table, n)
+    finally:
+        conn.close()
+    fmt = {"format": FORMAT_NAME, "version": FORMAT_VERSION, "schema_version": version}
+    (out_dir / "FORMAT.json").write_text(
+        json.dumps(fmt, sort_keys=True, indent=2) + "\n", encoding="utf-8"
+    )
+    return written
+
+
+def _read_format(in_dir: Path, local_version: int) -> None:
+    p = in_dir / "FORMAT.json"
+    if not p.is_file():
+        raise ShareFormatError(f"{in_dir} has no FORMAT.json; not an architect share directory")
+    fmt = json.loads(p.read_text(encoding="utf-8"))
+    if fmt.get("format") != FORMAT_NAME:
+        raise ShareFormatError(f"{p}: format {fmt.get('format')!r}, expected {FORMAT_NAME!r}")
+    if int(fmt.get("version", 0)) > FORMAT_VERSION:
+        raise ShareFormatError(
+            f"{p}: format version {fmt.get('version')} is newer than this techne reads "
+            f"({FORMAT_VERSION}); upgrade techne"
+        )
+    # `schema_version` is recorded for a reader, not checked: a store built by
+    # SqliteStore.migrate, or retrofit-versioned, reads user_version 0 whatever its
+    # shape. The real guard is per row: a column the local table lacks refuses the
+    # import (see import_dir), which is the loss a newer exporter would cause.
+    log.debug(
+        "architect share: %s schema %s, local user_version %s",
+        p,
+        fmt.get("schema_version"),
+        local_version,
+    )
+
+
+def import_dir(db_path: Path, in_dir: Path) -> dict[str, dict[str, int]]:
+    """Merge a share directory into the local store by key. Never deletes, never
+    recomputes an id. Returns inserted/updated/unchanged counts per table. One
+    transaction: a bad file leaves the store as it was."""
+    in_dir = Path(in_dir)
+    conn = plain_connect(db_path)
+    try:
+        _read_format(in_dir, _schema_version(conn))
+        counts: dict[str, dict[str, int]] = {}
+        with conn:
+            for table, sub, key_cols in TABLES:
+                cols = _columns(conn, table)
+                c = {"inserted": 0, "updated": 0, "unchanged": 0}
+                d = in_dir / sub
+                files = sorted(d.glob("*.json")) if d.is_dir() else []
+                for f in files:
+                    row = json.loads(f.read_text(encoding="utf-8"))
+                    extra = set(row) - set(cols)
+                    if extra:
+                        raise ShareFormatError(
+                            f"{f}: columns {sorted(extra)} are not in the local {table} table; "
+                            "upgrade techne first, or they would be dropped"
+                        )
+                    where = " AND ".join(f"{k} = ?" for k in key_cols)
+                    key = [row[k] for k in key_cols]
+                    cur = conn.execute(f"SELECT * FROM {table} WHERE {where}", key).fetchone()
+                    if cur is None:
+                        names = list(row)
+                        marks = ", ".join("?" for _ in names)
+                        conn.execute(
+                            f"INSERT INTO {table} ({', '.join(names)}) VALUES ({marks})",
+                            [row[n] for n in names],
+                        )
+                        c["inserted"] += 1
+                        continue
+                    local = dict(cur)
+                    # Compare on the file's columns only: a column the file lacks (an
+                    # older exporter) keeps its local value.
+                    local_view = {k: local[k] for k in row}
+                    merged = _merge(table, local_view, row)
+                    if merged == local_view:
+                        c["unchanged"] += 1
+                        continue
+                    sets = [k for k in merged if k not in key_cols and merged[k] != local[k]]
+                    conn.execute(
+                        f"UPDATE {table} SET {', '.join(f'{k} = ?' for k in sets)} WHERE {where}",
+                        [merged[k] for k in sets] + key,
+                    )
+                    c["updated"] += 1
+                counts[table] = c
+                log.debug("architect share import: %s %s", table, c)
+    finally:
+        conn.close()
+    return counts
