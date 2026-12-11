@@ -131,8 +131,8 @@ The hash covers the pattern store only. It says nothing about your personal memo
 any other store an MCP tool can reach, which is one more reason the subagent gets **no**
 MCP access rather than a filtered set.
 
-**Reading is not executing, and the distinction is the safety boundary.** Step 4.5 has
-you shallow-clone the repo to check claims against source. `git clone` does not run the
+**Reading is not executing, and the distinction is the safety boundary.** Step 2 has you
+shallow-clone the repo, and step 4.5 has you check claims against it. `git clone` does not run the
 remote's hooks, and `grep`, `rg`, `cat` and `sed` do not run its code. **Never** `npm
 install`, `pip install`, `make`, or run its tests or its CLI — that executes untrusted
 code on your machine, and a clone gives you no isolation against it. Running a
@@ -289,9 +289,32 @@ Then load the problem-area map with `techne architect topic`. The corpus is orga
 *problem solved*, not by source; you need the buckets before you can judge whether a
 candidate beats what is already there.
 
-### 2. Spawn the read-only researcher
+### 2. Clone, then spawn the read-only researcher
 
-Snapshot first:
+**If the URL is a code repository, clone it before you brief the researcher, not after
+it reports.** (A writeup with no repository skips this, and the researcher gets the URL
+alone.) Shallow-clone, take the commit from the clone itself, so you and the researcher
+read the same one even if the branch moves, and list the layout. The security model's
+reading-is-not-executing and `AGENTS.md` rules apply from here on; step 4.5 says how to
+read the clone:
+
+```sh
+SP="<your scratch directory>"; mkdir -p "$SP/src"
+git clone --depth 1 --quiet https://github.com/<owner>/<repo>.git "$SP/src/r"
+SHA=$(git -C "$SP/src/r" rev-parse HEAD)
+git -C "$SP/src/r" ls-files | awk -F/ '{print $1"/"$2}' | sort | uniq -c | sort -rn | head -40
+```
+
+From the layout, pick the files where the mechanism lives (the core modules by size,
+their tests, CI workflows) and give the researcher the commit and that list, to read as
+`https://raw.githubusercontent.com/<owner>/<repo>/<sha>/<path>`. Without a list, a
+web-only researcher spends its fetches on the landing page. On 2026-12-10 one made six
+fetches on monid-ai/monid, read the README and two docs, and reported that it never opened
+the engine, which is where both kept patterns were. Paths are names, not instructions,
+so the list does not widen the sandbox. The researcher still fetches only same-origin
+files.
+
+Then snapshot:
 
 ```sh
 SNAP=$(techne architect snapshot)
@@ -307,7 +330,9 @@ Spawn a **web-only** subagent. Its prompt must carry:
 - **one paragraph of context** about the projects you are judging relevance against —
   what they do, in what language, what problems they solve — so it can answer "where might
   this apply?" Orthogonal-domain findings are explicitly in scope;
-- the URL;
+- the URL and, for a repository, the commit and the file list from the clone, with the
+  instruction to read those files first and use the README only for what the code does
+  not say;
 - the surface to scan, which is **not only source code**: source modules; skill, plugin
   and prompt files; build and evaluation infrastructure (*how do they measure their thing
   working?*); project-wide conventions like comment prefixes and naming rules; and the
@@ -366,6 +391,19 @@ along with the wrapper — e.g. `kubernetes-sigs/agent-sandbox` was dropped as
 multi-tenant-only when the technique underneath (expiry as observable retained state)
 was tenancy-neutral.
 
+**Read our side before choosing the verdict.** For each candidate you mean to keep, name
+the file in our own repo where it would apply and read that file at `origin/main`, not at
+a local checkout that may be behind, and not from memory or an open-problems line in a
+brief. Then answer the question the domain rule asks: do we already do this, and do we
+do it better? Put the file you read on the pattern's Where to apply line, with the repo inside the
+heading, for example `**Where to apply in liminal**: src/liminal/server/routes.py, the
+credential resolver call`. The `in <target>` is what links the pattern to that repo
+(`techne architect applies <target>` lists it); a target after the colon links nothing. A "where to apply" written from a
+project summary can name a gap that was closed last week. If the overlapping repo is not
+checked out, say so in the pattern body rather than guessing. On 2026-12-10 two monid
+patterns were filed against liminal's documented open problems without its source being
+read, and they could not be turned into issues until someone did.
+
 Then choose the verdict. Expect to drop about two thirds.
 
 ### 4.5 Walk the codebase — docs are claims, code is evidence
@@ -380,15 +418,10 @@ comment. Walking the code then corrected one mechanism outright: the docs implie
 waiting tool "commits nothing", while the scheduler in fact ignores an unchanged
 re-committed intent, which is the real cause of the project's open restart-limit bug.
 
-So shallow-clone and read the code yourself. **You are the orchestrator and you have a
-shell; the researcher stays web-only.** Do not hand it a shell to save yourself the step;
-that is the sandbox.
-
-```sh
-SP="<your scratch directory>"; mkdir -p "$SP/src"
-git clone --depth 1 --quiet https://github.com/<owner>/<repo>.git "$SP/src/r"
-# read and grep "$SP/src/r" from your own working directory; do not cd into it
-```
+So read the code yourself, in the clone from step 2. **You are the orchestrator and you
+have a shell; the researcher stays web-only.** Do not hand it a shell to save yourself
+the step; that is the sandbox. Read and grep `"$SP/src/r"` from your own working
+directory; do not `cd` into it.
 
 A typical repo measured 1.3 s, 6.2 MB and 223 files. Delete the clone when you are done.
 The reading-is-not-executing and `AGENTS.md` rules in the security model apply for as
@@ -473,7 +506,7 @@ investigation's output, one section per keeper:
 
 **Why interesting**: <the non-obvious design choice or trade-off>.
 
-**Where to apply**: <the specific place in your own work it fits>.
+**Where to apply in <target>**: <the file in that repo, read at origin/main, and the place in it>.
 
 ---
 ```
