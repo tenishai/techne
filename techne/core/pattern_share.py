@@ -21,8 +21,9 @@ Files are never deleted by export: a row removed locally stays in the shared dir
 IMPORT is an id-keyed merge into the local store. It never deletes a row and never
 recomputes an id. When a file and a local row share a key and differ, `_merge` picks a
 winner with a rule that does not depend on which side is local, then fills the
-winner's empty columns from the loser. The comparison ranks NULL below any value, so
-the merged row always compares at least as high as both of its inputs: merging it
+winner's empty columns from the loser. Filling a NULL never lowers a row: a NULL rank
+column takes the lowest rank, and the column-by-column tie-break puts NULL below any
+value. So the merged row always compares at least as high as both of its inputs: merging it
 with either input again gives it back unchanged. Both homes therefore reach the same
 row whatever order they import in, in one round trip, which is what lets two stores
 converge through one repo. The order that keeps git conflict-free is: pull, import,
