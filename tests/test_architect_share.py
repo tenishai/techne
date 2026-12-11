@@ -386,8 +386,9 @@ def _diverge_then_sync(tmp_path, edit_a, edit_b, first):
 @pytest.mark.parametrize("first", ["a", "b"])
 def test_excluded_applies_beats_curated(tmp_path, home, first):
     # origin is the only non-key column, and body < curated < excluded alphabetically,
-    # so the canonical tie-break agrees with the rank here: this pins the outcome, not
-    # the rank.
+    # so the column tie-break agrees with the rank here: this pins the outcome, not
+    # the rank. These sync tests pin outcomes end to end; that each rank is needed is
+    # test_each_rank_beats_the_column_tie_break's job.
     def excl(db, pid):
         _set(
             db,
@@ -424,8 +425,7 @@ def test_resolved_relation_beats_unresolved(tmp_path, home, first):
 @pytest.mark.parametrize("first", ["a", "b"])
 def test_shipped_outcome_beats_filed(tmp_path, home, first):
     def ship(db, pid):
-        # A note on the shipped row makes its canonical JSON the smaller one ("..." sorts
-        # before null), so only the state rank lets it win.
+        # The note travels with the shipped row and fills nothing on the other side.
         _set(
             db,
             "UPDATE pattern_outcomes SET state='shipped', note='done' WHERE pattern_id=?",
@@ -441,8 +441,7 @@ def test_later_survey_beats_earlier(tmp_path, home, first):
     inv = "(SELECT investigation_id FROM patterns WHERE id=?)"
 
     def resurvey(db, pid):
-        # skip_reason set on the later survey makes its canonical JSON the smaller one,
-        # so only the surveyed_at rule lets it win.
+        # The later survey's verdict and skip_reason must arrive whole.
         _set(
             db,
             "UPDATE investigations SET surveyed_at='2026-12-01', verdict='skip-with-flag', "
@@ -473,3 +472,123 @@ def test_supersession_and_topic_converge_in_either_order(tmp_path, home, first):
     a, pid = _diverge_then_sync(tmp_path, sup, topic, first)
     p = get_pattern(a, pid)
     assert (p["status"], p["absorbed"]) == ("superseded", "all")
+
+
+# --- the merged row is a fixed point (Prudence, PR 1440 round 4) ---
+
+
+@pytest.mark.parametrize("first", ["a", "b"])
+def test_two_columns_edited_in_two_homes_converge_in_either_order(tmp_path, home, first):
+    # Home A sets lens_kind and topic zz; home B sets topic aa. With null sorting above
+    # strings, B's merged row lost the tie when it came back to A, and a, b, a ended
+    # with the homes disagreeing.
+    def a_edit(db, pid):
+        _set(db, "UPDATE patterns SET lens_kind='code', topic='zz' WHERE id=?", (pid,))
+
+    def b_edit(db, pid):
+        _set(db, "UPDATE patterns SET topic='aa' WHERE id=?", (pid,))
+
+    _diverge_then_sync(tmp_path, a_edit, b_edit, first)
+
+
+def test_merge_is_order_free_and_a_fixed_point():
+    """Every pair of rows over a small domain: _merge(a, b) == _merge(b, a), and merging
+    the result with either input again changes nothing."""
+    import itertools
+
+    from techne.core.pattern_share import _merge
+
+    values = [None, "aa", "zz"]
+    cols = ["lens_kind", "status", "topic", "absorbed"]
+    rows = [
+        {"id": "p", **dict(zip(cols, combo))}
+        for combo in itertools.product(values + ["active", "retired"], values, values, values)
+    ]
+    for a, b in itertools.product(rows, repeat=2):
+        m = _merge("patterns", a, b)
+        assert m == _merge("patterns", b, a), (a, b)
+        assert _merge("patterns", m, a) == m and _merge("patterns", m, b) == m, (a, b)
+
+
+@pytest.mark.parametrize(
+    "text, match",
+    [
+        ("{not json", "not valid JSON"),
+        ("[1, 2]", "one JSON object"),
+        ('{"name": "x"}', "key columns"),
+    ],
+)
+def test_a_malformed_file_names_itself_and_rolls_back(full, tmp_path, text, match):
+    out = tmp_path / "share"
+    export_dir(full, out)
+    victim = sorted((out / "patterns").glob("*.json"))[-1]
+    victim.write_text(text)
+    fresh = _db(tmp_path / "b.db")
+    with pytest.raises(ShareFormatError, match=match) as e:
+        import_dir(fresh, out)
+    assert victim.name in str(e.value)
+    assert all(not v for v in _rows(fresh).values())
+
+
+@pytest.mark.parametrize(
+    "table, ahead, behind, col",
+    [
+        # In each pair the row that has moved less is larger column by column (it has a
+        # value where the other has NULL, in an earlier column), so only the rank can
+        # make the right one win.
+        (
+            "patterns",
+            {"id": "p", "status": "retired", "absorbed": None},
+            {"id": "p", "status": "active", "absorbed": "zz"},
+            "status",
+        ),
+        (
+            "patterns",
+            {"id": "p", "status": "superseded", "absorbed": None},
+            {"id": "p", "status": "active", "absorbed": "zz"},
+            "status",
+        ),
+        (
+            "pattern_relations",
+            {
+                "src_pattern_id": "p",
+                "dst_name": "n",
+                "kind": "related",
+                "dst_pattern_id": None,
+                "resolution_status": "resolved",
+            },
+            {
+                "src_pattern_id": "p",
+                "dst_name": "n",
+                "kind": "related",
+                "dst_pattern_id": "zz",
+                "resolution_status": "unresolved",
+            },
+            "resolution_status",
+        ),
+        (
+            "pattern_outcomes",
+            {"pattern_id": "p", "ref": "r", "note": None, "state": "shipped"},
+            {"pattern_id": "p", "ref": "r", "note": "zz", "state": "filed"},
+            "state",
+        ),
+        (
+            "pattern_outcomes",
+            {"pattern_id": "p", "ref": "r", "note": None, "state": "rejected"},
+            {"pattern_id": "p", "ref": "r", "note": "zz", "state": "filed"},
+            "state",
+        ),
+        (
+            "investigations",
+            {"id": "i", "summary": None, "surveyed_at": "2026-12-01"},
+            {"id": "i", "summary": "zz", "surveyed_at": "2026-06-01"},
+            "surveyed_at",
+        ),
+    ],
+)
+def test_each_rank_beats_the_column_tie_break(table, ahead, behind, col):
+    from techne.core.pattern_share import _merge
+
+    for a, b in ((ahead, behind), (behind, ahead)):
+        m = _merge(table, a, b)
+        assert m[col] == ahead[col], (a, b, m)

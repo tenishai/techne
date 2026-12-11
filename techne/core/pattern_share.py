@@ -21,13 +21,19 @@ Files are never deleted by export: a row removed locally stays in the shared dir
 IMPORT is an id-keyed merge into the local store. It never deletes a row and never
 recomputes an id. When a file and a local row share a key and differ, `_merge` picks a
 winner with a rule that does not depend on which side is local, then fills the
-winner's empty columns from the loser. Both homes therefore reach the same row whatever
-order they import in, which is what lets two stores converge through one repo. The
-order that keeps git conflict-free is: pull, import, export, commit, push. After the
-import the export writes the merged row, which is the same bytes the other home writes.
+winner's empty columns from the loser. The comparison ranks NULL below any value, so
+the merged row always compares at least as high as both of its inputs: merging it
+with either input again gives it back unchanged. Both homes therefore reach the same
+row whatever order they import in, in one round trip, which is what lets two stores
+converge through one repo. The order that keeps git conflict-free is: pull, import,
+export, commit, push.
 
 Status only moves forward: a superseded or retired pattern never becomes active again
-through an import. So `unsupersede` in one home does not travel; re-run it after import.
+through an import. So `unsupersede` in one home does not travel, and a home that still
+has the superseded row will hand it back on the next sync; it sticks only once every
+home has run it. Superseded and retired rank equal, so a pattern superseded in one home
+and retired in another keeps the larger row's status with the other's fields filled
+in (a retired row can carry a `superseded_by`; nothing acts on it).
 """
 
 from __future__ import annotations
@@ -67,10 +73,6 @@ class ShareFormatError(ValueError):
     """The directory has a format, or a column, this techne cannot read without loss."""
 
 
-def _canonical(row: dict) -> str:
-    return json.dumps(row, sort_keys=True, ensure_ascii=False)
-
-
 def _file_name(key_cols: tuple[str, ...], row: dict) -> str:
     if key_cols == ("id",):
         return f"{row['id']}.json"
@@ -86,22 +88,34 @@ def _schema_version(conn) -> int:
     return int(conn.execute("PRAGMA user_version").fetchone()[0])
 
 
+def _column_order(row: dict) -> tuple:
+    # Column by column in name order, NULL below every value. Filling a NULL can then
+    # only raise a row, never lower it, which is what makes a merged row a fixed point.
+    # (Comparing canonical JSON instead put null above strings: PR 1440 round 4.)
+    return tuple(
+        (row[k] is not None, json.dumps(row[k], sort_keys=True, ensure_ascii=False))
+        for k in sorted(row)
+    )
+
+
 def _sort_key(table: str, row: dict) -> tuple:
     col, ranks = _RANKS.get(table, ("", {}))
     rank = ranks.get(row.get(col) or "", 0) if col else 0
     if table == "investigations":
-        return (row.get("surveyed_at") or "", _canonical(row))
-    return (rank, _canonical(row))
+        return (row.get("surveyed_at") or "", _column_order(row))
+    return (rank, _column_order(row))
 
 
 def _merge(table: str, a: dict, b: dict) -> dict:
     """The row both homes agree on, whichever side is local.
 
     The winner is the row that has moved further (status, origin, resolution, state),
-    or for an investigation the later `surveyed_at`; a tie goes to the larger canonical
-    JSON, an arbitrary but shared choice. The winner's empty columns are then filled
-    from the other row, so a topic set in one home and a supersession made in the other
-    both survive.
+    or for an investigation the later `surveyed_at`; a tie goes to the row that is
+    larger column by column in name order, with NULL lowest. The winner's empty columns
+    are then filled from the other row, so a topic set in one home and a supersession
+    made in the other both survive. The result compares at least as high as both
+    inputs, so `_merge(t, _merge(t, a, b), a) == _merge(t, a, b)`, and the result does
+    not depend on argument order.
     """
     win, lose = (a, b) if _sort_key(table, a) >= _sort_key(table, b) else (b, a)
     merged = dict(win)
@@ -182,7 +196,15 @@ def import_dir(db_path: Path, in_dir: Path) -> dict[str, dict[str, int]]:
                 d = in_dir / sub
                 files = sorted(d.glob("*.json")) if d.is_dir() else []
                 for f in files:
-                    row = json.loads(f.read_text(encoding="utf-8"))
+                    try:
+                        row = json.loads(f.read_text(encoding="utf-8"))
+                    except json.JSONDecodeError as e:
+                        raise ShareFormatError(f"{f}: not valid JSON ({e})") from e
+                    if not isinstance(row, dict):
+                        raise ShareFormatError(f"{f}: expected one JSON object per file")
+                    missing = [k for k in key_cols if row.get(k) is None]
+                    if missing:
+                        raise ShareFormatError(f"{f}: key columns {missing} are missing")
                     extra = set(row) - set(cols)
                     if extra:
                         raise ShareFormatError(
