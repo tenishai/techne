@@ -291,17 +291,17 @@ candidate beats what is already there.
 
 ### 2. Clone, then spawn the read-only researcher
 
-**Clone before you brief the researcher, not after it reports.** Pin the commit with an
-authenticated call (the unauthenticated GitHub API allows 60 requests an hour, and a
-researcher that hits that limit falls back to the moving branch), then shallow-clone it
-(the security model's reading-is-not-executing and `AGENTS.md` rules apply from here on;
-step 4.5 says how to read it):
+**If the URL is a code repository, clone it before you brief the researcher, not after
+it reports.** (A writeup with no repository skips this, and the researcher gets the URL
+alone.) Shallow-clone, take the commit from the clone itself, so you and the researcher
+read the same one even if the branch moves, and list the layout. The security model's
+reading-is-not-executing and `AGENTS.md` rules apply from here on; step 4.5 says how to
+read the clone:
 
 ```sh
-SHA=$(gh api repos/<owner>/<repo>/commits/HEAD -q .sha)
 SP="<your scratch directory>"; mkdir -p "$SP/src"
 git clone --depth 1 --quiet https://github.com/<owner>/<repo>.git "$SP/src/r"
-git -C "$SP/src/r" rev-parse HEAD        # must equal $SHA
+SHA=$(git -C "$SP/src/r" rev-parse HEAD)
 git -C "$SP/src/r" ls-files | awk -F/ '{print $1"/"$2}' | sort | uniq -c | sort -rn | head -40
 ```
 
@@ -330,8 +330,9 @@ Spawn a **web-only** subagent. Its prompt must carry:
 - **one paragraph of context** about the projects you are judging relevance against —
   what they do, in what language, what problems they solve — so it can answer "where might
   this apply?" Orthogonal-domain findings are explicitly in scope;
-- the URL, the pinned commit, and the file list from the clone, with the instruction to
-  read those files first and use the README only for what the code does not say;
+- the URL and, for a repository, the commit and the file list from the clone, with the
+  instruction to read those files first and use the README only for what the code does
+  not say;
 - the surface to scan, which is **not only source code**: source modules; skill, plugin
   and prompt files; build and evaluation infrastructure (*how do they measure their thing
   working?*); project-wide conventions like comment prefixes and naming rules; and the
@@ -394,8 +395,10 @@ was tenancy-neutral.
 the file in our own repo where it would apply and read that file at `origin/main`, not at
 a local checkout that may be behind, and not from memory or an open-problems line in a
 brief. Then answer the question the domain rule asks: do we already do this, and do we
-do it better? Put the file you read on the pattern's **Where to apply** line, for
-example `liminal: src/liminal/server/routes.py, the credential resolver call`. A "where to apply" written from a
+do it better? Put the file you read on the pattern's Where to apply line, with the repo inside the
+heading, for example `**Where to apply in liminal**: src/liminal/server/routes.py, the
+credential resolver call`. The `in <target>` is what links the pattern to that repo
+(`techne architect applies <target>` lists it); a target after the colon links nothing. A "where to apply" written from a
 project summary can name a gap that was closed last week. If the overlapping repo is not
 checked out, say so in the pattern body rather than guessing. On 2026-12-10 two monid
 patterns were filed against liminal's documented open problems without its source being
@@ -503,7 +506,7 @@ investigation's output, one section per keeper:
 
 **Why interesting**: <the non-obvious design choice or trade-off>.
 
-**Where to apply**: <the specific place in your own work it fits>.
+**Where to apply in <target>**: <the file in that repo, read at origin/main, and the place in it>.
 
 ---
 ```
