@@ -2048,8 +2048,11 @@ def store_snapshot(db_path: Path) -> str:
     `dedup_url` exists precisely because a `skip-with-flag` with no pattern row is the
     population worth protecting.
 
-    So: every column of `patterns`, plus a second pass over `investigations`. Both are
-    ordered by id so the digest is stable across row order. `pattern_relations`,
+    So: every column of `patterns`, plus passes over `investigations` and
+    `pattern_outcomes` (the latter added for issue #807). In all three, columns
+    are hashed sorted by name and rows ordered by every column, so the digest depends
+    on the rows alone, not on insertion order or a column's physical position (issue
+    #1366). `pattern_relations`,
     `pattern_topics` and body-derived `pattern_applies` rows remain outside it — they are derived by
     `backfill_graph` from content this DOES cover, so a change there without a change
     here means the graph was rebuilt, not that the corpus was edited. That is a
@@ -2075,7 +2078,11 @@ def store_snapshot(db_path: Path) -> str:
     conn = plain_connect(db_path)
     try:
         for table in ("patterns", "investigations", "pattern_outcomes"):
-            cols = [r[1] for r in conn.execute(f"PRAGMA table_info({table})")]
+            # Sorted by name, not physical position (issue #1366): a store that grew
+            # by ALTER TABLE and one created from the current schema hold the same
+            # columns in different positions, and the same rows must hash the same in
+            # both, or two homes that converged through a share directory never agree.
+            cols = sorted(r[1] for r in conn.execute(f"PRAGMA table_info({table})"))
             if not cols:
                 # A missing table would silently NARROW the digest, which is the shape
                 # this function exists to eliminate. Fold its absence in instead, so a
@@ -2088,9 +2095,12 @@ def store_snapshot(db_path: Path) -> str:
             # as unchanged across it.
             h.update(f"{table}:{','.join(cols)}".encode("utf-8"))
             h.update(b"\x1e")
-            order = "id" if "id" in cols else cols[0]
             select = ", ".join(f"COALESCE(CAST(\"{c}\" AS TEXT), '')" for c in cols)
-            for row in conn.execute(f'SELECT {select} FROM "{table}" ORDER BY "{order}"'):
+            # Order by every column, not one: pattern_outcomes has no `id` and its first
+            # column is not unique, so ties came out in insertion order and two stores
+            # holding the same rows hashed differently (issue #1366).
+            order = ", ".join(str(i + 1) for i in range(len(cols)))
+            for row in conn.execute(f'SELECT {select} FROM "{table}" ORDER BY {order}'):
                 for field in row:
                     h.update(str(field).encode("utf-8"))
                     h.update(b"\x1f")

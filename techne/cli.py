@@ -5349,11 +5349,37 @@ def architect_sweep_legacy_verdicts(ctx, before, eval_doc_dirs, skip_urls, apply
     default=None,
     help="Write the markdown export here (default: stdout).",
 )
+@click.option(
+    "--dir",
+    "out_dir",
+    type=click.Path(file_okay=False, path_type=Path),
+    default=None,
+    help="Write the lossless form instead: one JSON file per row of every architect "
+    "table, for a shared git repo (read back with `architect import`).",
+)
 @click.pass_context
-def architect_export(ctx, output):
-    """Regenerate a shareable architectural-patterns.md from architect.db."""
+def architect_export(ctx, output, out_dir):
+    """Regenerate a shareable architectural-patterns.md from architect.db.
+
+    The markdown keeps only what ingest reads back (name, source, surveyed date, body,
+    skip reasons). `--dir` writes every row and column of every architect table, so
+    another store can be rebuilt from it with `architect import` (issue #1366). In a
+    shared repo, run pull, import, export, commit, push in that order.
+    """
     config = ctx.obj["config"]
     from techne.core.architect import architect_db
+
+    if out_dir is not None:
+        if output is not None:
+            raise click.UsageError("--dir and --output are different exports; give one.")
+        from techne.core.pattern_share import export_dir
+
+        written = export_dir(architect_db(config), out_dir)
+        for table, n in written.items():
+            click.echo(f"  {table:<18} {n} file(s) written")
+        click.echo(f"Exported to {out_dir}")
+        return
+
     from techne.core.patterns import export_patterns_md
 
     md = export_patterns_md(architect_db(config))
@@ -5362,6 +5388,33 @@ def architect_export(ctx, output):
         click.echo(f"Exported to {output} ({md.count(chr(10))} lines)", err=True)
     else:
         click.echo(md)
+
+
+@architect.command("import")
+@click.argument("in_dir", type=click.Path(exists=True, file_okay=False, path_type=Path))
+@click.pass_context
+def architect_import(ctx, in_dir):
+    """Merge a directory written by `architect export --dir` into architect.db.
+
+    Rows merge by id or key; nothing is deleted and no id is recomputed. Where a row
+    differs, the one that has moved further wins (superseded or retired over active,
+    a later survey over an earlier one), and its empty columns are filled from the
+    other, so two stores converge whichever imports first. Running it twice changes
+    nothing. A status never goes back to active through an import.
+    """
+    config = ctx.obj["config"]
+    from techne.core.architect import architect_db
+    from techne.core.pattern_share import ShareFormatError, import_dir
+
+    try:
+        counts = import_dir(architect_db(config), in_dir)
+    except ShareFormatError as e:
+        raise click.ClickException(str(e)) from e
+    for table, c in counts.items():
+        click.echo(
+            f"  {table:<18} {c['inserted']} inserted, {c['updated']} updated, "
+            f"{c['unchanged']} unchanged"
+        )
 
 
 @architect.command("dedup")
