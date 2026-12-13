@@ -29,6 +29,8 @@ All notable changes to techne are documented here. Format loosely follows
 
 ### Fixed
 
+- **Two processes adding the same missing column at once no longer fail a connect (#1415).** `reconcile_columns` checked for the column and then ran `ALTER TABLE ... ADD COLUMN` outside any write lock, on the first connect after an upgrade, when several hooks open the store at once. Both could see the column missing, and the second ALTER failed with "duplicate column name", failing that hook's connect. The check and the ALTER now run under one `BEGIN IMMEDIATE`; the second process waits, finds the column present, and skips it.
+
 - **`consolidate_ingest` refuses a row longer than the clustering limit (#1418).** `consolidate_emit` leaves out rows over `sleepdream.MAX_ENTRY_CHARS` (4000 characters) because the faithfulness gate would see them cut, but the ingest's id check did not test length, so a direct call could still name one. `invalid_target_ids` now takes `max_chars`, and consolidate passes it, so an over-long id is refused like any other invalid id and writes nothing. Dream's ingest does not pass it; its groups are not length-bounded.
 - **`techne architect snapshot` gives the same digest for the same rows in any store (#1366).** It hashed columns in their physical order and ordered keyless tables by their first column. A store that grew by migration and one created from the current schema hold columns in different positions, so the same corpus hashed differently, and `pattern_outcomes` rows tied on that first column came out in insertion order. Columns are now hashed sorted by name and rows ordered by every column. Every existing digest changes once, so a before/after comparison must not span this upgrade.
 
