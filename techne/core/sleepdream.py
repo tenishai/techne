@@ -420,7 +420,9 @@ def _has_document_card(conn, target_ids: list[int]) -> bool:
     return _has_type(conn, target_ids, "('document_card')")
 
 
-def invalid_target_ids(conn, ids: list, *, min_count: int = 2) -> str | None:
+def invalid_target_ids(
+    conn, ids: list, *, min_count: int = 2, max_chars: int | None = None
+) -> str | None:
     """Why *ids* cannot be ingested, or None when they can (techne#1257).
 
     The ingest tools take their ids from the caller, so nothing upstream proves the
@@ -428,7 +430,11 @@ def invalid_target_ids(conn, ids: list, *, min_count: int = 2) -> str | None:
     *min_count* ids, a non-integer or repeated id, an id with no row, or a row that is
     no longer live (superseded or archived; the emit selectors only offer live rows,
     and a row can go stale between emit and ingest). A refusal writes nothing, not
-    even a marker, so a stale group is simply offered again on the next emit."""
+    even a marker, so a stale group is simply offered again on the next emit.
+
+    *max_chars*, when set, also refuses a row whose content is longer (techne#1418):
+    consolidate's emit leaves such rows out (`_CLUSTERABLE`) because the faithfulness
+    gate would see them cut. Dream's rows are not length-bounded, so it passes None."""
     if not all(isinstance(i, int) and not isinstance(i, bool) for i in ids):
         return f"ids must be integers, got {ids!r}"[:200]
     if len(set(ids)) != len(ids):
@@ -437,9 +443,10 @@ def invalid_target_ids(conn, ids: list, *, min_count: int = 2) -> str | None:
         return f"needs at least {min_count} ids, got {len(ids)}"
     placeholders = ",".join("?" * len(ids))
     rows = {
-        r[0]: (r[1], r[2])
+        r[0]: (r[1], r[2], r[3])
         for r in conn.execute(
-            f"SELECT id, superseded_by, status FROM knowledge WHERE id IN ({placeholders})",
+            f"SELECT id, superseded_by, status, length(content) FROM knowledge "
+            f"WHERE id IN ({placeholders})",
             list(ids),
         )
     }
@@ -447,10 +454,14 @@ def invalid_target_ids(conn, ids: list, *, min_count: int = 2) -> str | None:
     if missing:
         return f"no knowledge row for ids {missing}"
     stale = sorted(
-        i for i, (sup, status) in rows.items() if sup is not None or status == "archived"
+        i for i, (sup, status, _n) in rows.items() if sup is not None or status == "archived"
     )
     if stale:
         return f"ids {stale} are superseded or archived"
+    if max_chars is not None:
+        too_long = sorted(i for i, (_s, _st, n) in rows.items() if n > max_chars)
+        if too_long:
+            return f"ids {too_long} are longer than {max_chars} characters"
     return None
 
 
@@ -490,7 +501,7 @@ def consolidate_ingest(
         # already judged. Re-check on the recomputed hash; no-op if already on record.
         # Ids first (techne#1257): the hash below sorts them, which a non-integer
         # id would crash.
-        if (why := invalid_target_ids(conn, target_ids)) is not None:
+        if (why := invalid_target_ids(conn, target_ids, max_chars=MAX_ENTRY_CHARS)) is not None:
             log.warning("consolidate_ingest: refused ids %s: %s", target_ids, why)
             counts["invalid"] += 1
             counts["reason"] = why
