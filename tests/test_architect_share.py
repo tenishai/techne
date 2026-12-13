@@ -264,6 +264,53 @@ def test_a_directory_without_format_is_refused(tmp_path):
     assert all(not v for v in _rows(fresh).values())
 
 
+def test_an_empty_directory_imports_nothing(tmp_path):
+    (tmp_path / "share").mkdir()
+    fresh = _db(tmp_path / "b.db")
+    counts = import_dir(fresh, tmp_path / "share")
+    assert all(c == {"inserted": 0, "updated": 0, "unchanged": 0} for c in counts.values())
+    assert all(not v for v in _rows(fresh).values())
+
+
+def test_a_directory_with_only_dotfiles_and_a_readme_imports_nothing(tmp_path):
+    share = tmp_path / "share"
+    (share / ".git").mkdir(parents=True)
+    (share / ".git" / "HEAD").write_text("ref: refs/heads/main\n")
+    (share / "README.md").write_text("shared architect corpus\n")
+    fresh = _db(tmp_path / "b.db")
+    import_dir(fresh, share)
+    assert all(not v for v in _rows(fresh).values())
+
+
+def test_a_directory_with_row_files_but_no_format_is_refused(full, tmp_path):
+    out = tmp_path / "share"
+    export_dir(full, out)
+    (out / "FORMAT.json").unlink()
+    fresh = _db(tmp_path / "b.db")
+    with pytest.raises(ShareFormatError, match="FORMAT.json"):
+        import_dir(fresh, out)
+    assert all(not v for v in _rows(fresh).values())
+
+
+def test_cli_import_of_an_empty_directory_succeeds(tmp_path, home, monkeypatch):
+    from techne.cli import main
+
+    share = tmp_path / "share"
+    (share / ".git").mkdir(parents=True)
+    fresh = _db(tmp_path / "b.db")
+    monkeypatch.setattr("techne.core.architect.architect_db", lambda config: fresh)
+    r = CliRunner().invoke(main, ["architect", "import", str(share)])
+    assert r.exit_code == 0, r.output
+    assert "nothing to import" in r.output
+
+
+def test_cli_import_of_a_missing_directory_is_still_refused(tmp_path, home):
+    from techne.cli import main
+
+    r = CliRunner().invoke(main, ["architect", "import", str(tmp_path / "typo")])
+    assert r.exit_code != 0
+
+
 def test_an_unknown_column_rolls_back_the_whole_import(full, tmp_path):
     out = tmp_path / "share"
     export_dir(full, out)

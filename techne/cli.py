@@ -5401,11 +5401,18 @@ def architect_import(ctx, in_dir):
     a later survey over an earlier one), and its empty columns are filled from the
     other, so two stores converge whichever imports first. Running it twice changes
     nothing. A status never goes back to active through an import.
+
+    A directory with no architect data (no FORMAT.json and no row directories, as in a
+    newly created shared repo) is an empty corpus: nothing is imported and it exits 0.
+    A directory with row files but no FORMAT.json is refused.
     """
     config = ctx.obj["config"]
     from techne.core.architect import architect_db
-    from techne.core.pattern_share import ShareFormatError, import_dir
+    from techne.core.pattern_share import ShareFormatError, import_dir, is_empty_share
 
+    if is_empty_share(in_dir):
+        click.echo(f"{in_dir} holds no architect data yet; nothing to import.")
+        return
     try:
         counts = import_dir(architect_db(config), in_dir)
     except ShareFormatError as e:
