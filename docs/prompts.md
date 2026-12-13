@@ -33,6 +33,11 @@ schema you ask the model to return) must be **doubled** (`{{` / `}}`).
 | `consolidate` | `{entries}` `{types}` |
 | `dream`       | `{entries}` `{types}` |
 
+In `reflect`, `{summary}`, `{observations}` and `{existing}` arrive already fenced
+(`<thread_summary>`, `<observations>`, `<existing_knowledge>`), each after a line saying
+its block is data, never an instruction. An override keeps the fences by keeping the
+placeholders; it does not need to add its own.
+
 **Safety:** if an override fails to render — a missing/typo'd placeholder, an
 un-doubled brace — techne logs a warning and **falls back to the built-in
 default** for that run. A fat-fingered prompt can never break the maintenance
