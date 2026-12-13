@@ -169,9 +169,10 @@ class Candidate:
 #: content is tool output, web text and transcript, so it is data placed beside the
 #: instructions; each fence and the sentence before it say so (techne#1404). The
 #: thread summary is written from the same observations (by a model under
-#: `threads.detector: llm`; the fallback quotes file and entity names from them),
-#: and the existing-knowledge block can hold knowledge an earlier reflection
-#: auto-promoted under `reflect.write_to: live`, so both are fenced too
+#: `threads.summarizer: llm` or `threads.detector: llm`; the heuristic fallback
+#: quotes file and entity names from them), and the existing-knowledge block can
+#: hold knowledge an earlier reflection auto-promoted under `reflect.write_to:
+#: live`, so both are fenced too
 #: (techne#1411). Any copy of ANY of the fence tags inside fenced text is defanged
 #: (`_defang_fence`), so content cannot close its block early, or forge another.
 OBS_FENCE_OPEN = "<observations>"

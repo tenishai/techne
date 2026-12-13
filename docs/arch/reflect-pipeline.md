@@ -1,7 +1,7 @@
 ---
 card: arch-card:techne-reflect-pipeline
 updated: 2026-12-12
-anchor: techne/core/reflect.py sha=874a4849c10fc5754e6f7b59f0b3324cf876c6b6
+anchor: techne/core/reflect.py sha=da0eceaf537066a9e81f050cb27091916992c1e3
 anchor: techne/core/sleepdream.py sha=7ff44aa272a83962f23af6f67daf14723a5d2f50
 anchor: techne/lifecycle.py sha=7c3b7864af1e79da71775b3c2a8c1b8e22cdf914
 ---
