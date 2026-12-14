@@ -16,7 +16,12 @@ from techne.config import Config
 from techne.core.conflict import conflict_check_ingest
 from techne.core.database import connect, init_db
 from techne.core.knowledge import store, supersede
-from techne.core.sleepdream import consolidate_ingest, dream_ingest, invalid_target_ids
+from techne.core.sleepdream import (
+    MAX_ENTRY_CHARS,
+    consolidate_ingest,
+    dream_ingest,
+    invalid_target_ids,
+)
 
 MERGE = json.dumps({"verdict": "merge", "content": "merged", "type": "fact", "confidence": "high"})
 KEEP = json.dumps({"verdict": "keep"})
@@ -124,5 +129,35 @@ def test_valid_ids_pass(config, rows):
     conn = connect(config.db_path)
     try:
         assert invalid_target_ids(conn, [rows["a"], rows["b"]]) is None
+    finally:
+        conn.close()
+
+
+def test_consolidate_refuses_a_row_over_the_clustering_limit(config, rows):
+    """techne#1418: _CLUSTERABLE leaves long rows out of emit, so ingest refuses them too."""
+    long_id = store(config.db_path, "x" * (MAX_ENTRY_CHARS + 1), type="fact", confidence="high")
+    counts = consolidate_ingest(config, [rows["a"], long_id], "advisory", MERGE)
+    assert counts["invalid"] == 1 and "longer than" in counts["reason"], counts
+    assert counts["proposed"] == 0
+    assert _candidates(config) == []
+
+
+def test_consolidate_accepts_a_row_at_the_limit(config, rows):
+    at_limit = store(config.db_path, "x" * MAX_ENTRY_CHARS, type="fact", confidence="high")
+    counts = consolidate_ingest(config, [rows["a"], at_limit], "advisory", MERGE)
+    assert counts["invalid"] == 0 and counts["proposed"] == 1, counts
+
+
+def test_dream_still_accepts_a_row_over_the_limit(config, rows):
+    """Dream's groups are not length-bounded, so only consolidate passes max_chars."""
+    long_id = store(config.db_path, "x" * (MAX_ENTRY_CHARS + 1), type="fact", confidence="high")
+    counts = dream_ingest(config, [rows["a"], long_id], "advisory", CONNECT)
+    assert counts["invalid"] == 0, counts
+    conn = connect(config.db_path)
+    try:
+        assert invalid_target_ids(conn, [rows["a"], long_id]) is None
+        assert "longer than" in invalid_target_ids(
+            conn, [rows["a"], long_id], max_chars=MAX_ENTRY_CHARS
+        )
     finally:
         conn.close()

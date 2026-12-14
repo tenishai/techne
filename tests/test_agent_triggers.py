@@ -313,6 +313,10 @@ COMMAND_TREE_AT_LAST_REVIEW = {
     "architect targets",
     "architect backfill",
     "architect export",
+    # Reviewed 2026-12-10 (issue #1366): `architect import` merges a share directory
+    # written by `architect export --dir` into architect.db. It reads JSON row files,
+    # writes only architect tables, and never touches a transcript.
+    "architect import",
     "architect graph",
     "architect ingest",
     "architect outcomes",

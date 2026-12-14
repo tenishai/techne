@@ -697,8 +697,24 @@ def reconcile_columns(conn: sqlite3.Connection, schema_sql: str) -> None:
                     file=sys.stderr,
                 )
                 continue
-            conn.execute(f"ALTER TABLE {table} ADD COLUMN {col_def}")
-            conn.commit()
+            # CHECK AND ALTER UNDER ONE WRITE LOCK (techne#1415). Several hooks
+            # reconcile at once on the first connect after an upgrade, outside the
+            # migration flock; unlocked, two could both see the column missing and
+            # the second ALTER fails "duplicate column name". Take the write lock,
+            # re-check, and treat an already-added column as a no-op.
+            if conn.in_transaction:
+                conn.commit()
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                present = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+                if col in present:
+                    conn.rollback()
+                    continue
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {col_def}")
+                conn.commit()
+            except BaseException:
+                conn.rollback()
+                raise
             print(f"[techne] reconcile: ALTER TABLE {table} ADD COLUMN {col_def}", file=sys.stderr)
 
 
