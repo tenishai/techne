@@ -116,10 +116,9 @@ class Home:
         return self.commit()
 
     def merge_in(self):
-        # The very first sync of an empty repo has nothing to import; `import` refuses a
-        # directory without FORMAT.json, so the operator exports first.
-        if (self.clone / "FORMAT.json").exists():
-            self.run("architect", "import", str(self.clone))
+        # The same two commands on every sync, the first included: on a new repo that
+        # holds only a README, `import` imports nothing and exits 0.
+        self.run("architect", "import", str(self.clone))
         self.run("architect", "export", "--dir", str(self.clone))
 
     def commit(self):
