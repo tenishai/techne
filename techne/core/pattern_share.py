@@ -27,7 +27,8 @@ value. So the merged row always compares at least as high as both of its inputs:
 with either input again gives it back unchanged. Both homes therefore reach the same
 row whatever order they import in, in one round trip, which is what lets two stores
 converge through one repo. The order that keeps git conflict-free is: pull, import,
-export, commit, push.
+export, commit, push. A new, empty shared repo starts with the same loop: importing a
+directory that holds no architect data (see `is_empty_share`) imports nothing.
 
 Status only moves forward: a superseded or retired pattern never becomes active again
 through an import. So `unsupersede` in one home does not travel, and a home that still
@@ -157,6 +158,18 @@ def export_dir(db_path: Path, out_dir: Path) -> dict[str, int]:
     return written
 
 
+def is_empty_share(in_dir: Path) -> bool:
+    """True for a directory that holds no architect data: no FORMAT.json and none of the
+    per-table subdirectories or files an export writes. Dotfiles (.git) and unrelated
+    files (a README) do not count. A table subdirectory counts even if empty, and a
+    file with a table's name counts, so a half-written or foreign export is still
+    refused by `_read_format` rather than read as a new repo."""
+    in_dir = Path(in_dir)
+    if not in_dir.is_dir() or (in_dir / "FORMAT.json").exists():
+        return False
+    return not any((in_dir / sub).exists() for _, sub, _ in TABLES)
+
+
 def _read_format(in_dir: Path, local_version: int) -> None:
     p = in_dir / "FORMAT.json"
     if not p.is_file():
@@ -193,8 +206,13 @@ def _read_format(in_dir: Path, local_version: int) -> None:
 def import_dir(db_path: Path, in_dir: Path) -> dict[str, dict[str, int]]:
     """Merge a share directory into the local store by key. Never deletes, never
     recomputes an id. Returns inserted/updated/unchanged counts per table. One
-    transaction: a bad file leaves the store as it was."""
+    transaction: a bad file leaves the store as it was. A directory with no architect
+    data at all (a freshly created shared repo) is an empty corpus: nothing is imported,
+    so the first home's pull, import, export loop works."""
     in_dir = Path(in_dir)
+    if is_empty_share(in_dir):
+        log.debug("architect share import: %s holds no architect data; nothing to import", in_dir)
+        return {t: {"inserted": 0, "updated": 0, "unchanged": 0} for t, _, _ in TABLES}
     conn = plain_connect(db_path)
     try:
         _read_format(in_dir, _schema_version(conn))
