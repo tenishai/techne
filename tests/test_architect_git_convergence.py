@@ -7,6 +7,7 @@ with real git and the real `techne architect` commands, one TECHNE_HOME per home
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 
@@ -17,8 +18,10 @@ from techne.cli import main
 from techne.config import Config
 from techne.core.architect import ARCHITECT_SCHEMA
 from techne.core.patterns import (
+    add_apply,
     add_pattern,
     get_pattern,
+    record_outcome,
     retire,
     supersede,
     tag_pattern,
@@ -31,12 +34,21 @@ pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="git is not 
 TABLES = ("investigations", "patterns", "pattern_applies", "pattern_relations", "pattern_outcomes")
 
 
+# The operator's own git config (signing, hooks) stays out of the test.
+_GIT_ENV = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+
+
+class GitConflict(AssertionError):
+    """`git pull` stopped on a conflict: the failure the same-row xfail expects."""
+
+
 def git(cwd, *args, check=True):
     r = subprocess.run(
         ["git", "-c", "user.name=Test", "-c", "user.email=test@example.com", *args],
         cwd=cwd,
         capture_output=True,
         text=True,
+        env=_GIT_ENV,
     )
     if check and r.returncode:
         raise AssertionError(f"git {' '.join(args)} failed in {cwd}:\n{r.stdout}\n{r.stderr}")
@@ -109,9 +121,14 @@ class Home:
         tag_pattern(self.db, pid, topic=topic)
         return pid
 
+    def pull(self):
+        r = git(self.clone, "pull", "-q", "--no-rebase", "--no-edit", check=False)
+        if r.returncode:
+            raise GitConflict(f"{self.name}: git conflict on pull:\n{r.stdout}{r.stderr}")
+
     def prepare(self):
         """pull, import, export, commit. Returns True if this made a commit."""
-        git(self.clone, "pull", "-q", "--no-rebase", "--no-edit", check=False)
+        self.pull()
         self.merge_in()
         return self.commit()
 
@@ -134,10 +151,7 @@ class Home:
         for _ in range(4):
             if git(self.clone, "push", "-q", "origin", "HEAD", check=False).returncode == 0:
                 return
-            pull = git(self.clone, "pull", "-q", "--no-rebase", "--no-edit", check=False)
-            assert pull.returncode == 0, (
-                f"{self.name}: git conflict on pull:\n{pull.stdout}{pull.stderr}"
-            )
+            self.pull()
             self.merge_in()
             self.commit()
         raise AssertionError(f"{self.name}: push still rejected after 4 pulls")
@@ -170,6 +184,7 @@ SAME_ROW = pytest.param(
     id="both-homes-change-the-same-row",
     marks=pytest.mark.xfail(
         strict=True,
+        raises=GitConflict,
         reason="issue #1366: one file per row means two homes that change the same row in "
         "concurrent commits get a git content conflict on pull, which the issue's "
         "acceptance criteria rule out; the append-only marker files it proposed are not built",
@@ -196,6 +211,10 @@ def test_two_homes_converge_through_a_bare_repo(homes, same_row):
     retire(b.db, pattern_id=b.pattern("Beta Gauge"), reason="standard idiom")
     if same_row:
         retire(b.db, pattern_id=b.pattern("Alpha Gauge"), reason="docs only")
+    # The two side tables whose file names hash a composite key travel too: A files an
+    # outcome on Gamma, B curates an applies row on it.
+    record_outcome(a.db, pattern_id=a.pattern("Gamma Gauge"), ref="tenishai/techne#1")
+    add_apply(b.db, pattern_id=b.pattern("Gamma Gauge"), target="techne", origin="curated")
 
     # Round one: both prepare a commit before either pushes, so B's push is rejected
     # and B has to pull a branch that changed the same row files.
@@ -210,6 +229,8 @@ def test_two_homes_converge_through_a_bare_repo(homes, same_row):
     assert a.run("architect", "snapshot") == b.run("architect", "snapshot")
     assert a.rows() == b.rows()
     assert len(a.rows()["patterns"]) == 5
+    assert len(a.rows()["pattern_outcomes"]) == 1
+    assert len(a.rows()["pattern_applies"]) >= 1
     alpha = get_pattern(b.db, a.pattern("Alpha Gauge"))
     assert alpha["status"] in ("superseded", "retired")
     if not same_row:
