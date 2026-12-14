@@ -4,6 +4,11 @@
 # MCP is a stdio protocol; this container is a `docker run -i` child of the
 # MCP client (e.g. Claude Code).  No ports, no network healthcheck needed.
 #
+# Released images: ghcr.io/tenishai/techne:vX.Y.Z (linux/amd64 and linux/arm64),
+# published by .github/workflows/release.yml when a release tag is pushed. The
+# examples below use a local build tagged `techne`; substitute the ghcr name to
+# run a release.
+#
 # Basic usage (MCP server, with persistent store):
 #   docker run -i \
 #     -v ~/.techne:/root/.techne \

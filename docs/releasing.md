@@ -79,7 +79,11 @@ after step 6 to catch anything CI's build couldn't see (e.g. a stale local cache
 
 **5. Merge the PR**, squash, with the PR body as the commit message.
 
-**6. Tag, annotated, and push the tag.**
+**6. Tag, annotated, and push the tag.** First wait for `ci` on main to pass for the
+squash commit from step 5 (`gh run list --workflow test.yml --branch main --limit 1`,
+about 10 minutes). `release.yml` refuses a tag whose commit has not passed `ci`; if that
+happens, leave the tag where it is and re-run it once `ci` is green with
+`gh workflow run release.yml --ref vX.Y.Z`.
 
 ```sh
 git tag -a vX.Y.Z -m "techne vX.Y.Z — <one line>"
@@ -159,6 +163,21 @@ find out why before announcing the release. A failed run is re-run from the tag:
 `gh workflow run pypi.yml --ref vX.Y.Z`. The upload needs a trusted publisher on pypi.org,
 set up once by a PyPI owner of `tenish-techne`: owner `tenishai`, repository `techne`,
 workflow `pypi.yml`, environment `pypi`. No token is stored in the repository.
+
+**10. Check the container image.** Pushing the tag in step 6 started
+`.github/workflows/release.yml`, which publishes `ghcr.io/tenishai/techne:vX.Y.Z` for amd64
+and arm64 and adds the image digest to the Release (#1427). Wait for it to finish, then
+check both:
+
+```sh
+gh run list --workflow release.yml --limit 1
+gh release view vX.Y.Z --json body --jq .body | grep -c "ghcr.io/tenishai/techne@sha256:"
+```
+
+A failed run publishes nothing; fix the cause and re-run it from the tag with
+`gh workflow run release.yml --ref vX.Y.Z`. If the Release did not exist yet when the run
+finished, the digest line is in the run's summary and a warning; add it to the Release with
+`gh release edit`.
 
 **Then verify it from the outside**, as a tag-installer would see it:
 
