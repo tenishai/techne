@@ -26,8 +26,10 @@ column takes the lowest rank, and the column-by-column tie-break puts NULL below
 value. So the merged row always compares at least as high as both of its inputs: merging it
 with either input again gives it back unchanged. Both homes therefore reach the same
 row whatever order they import in, in one round trip, which is what lets two stores
-converge through one repo. The order that keeps git conflict-free is: pull, import,
-export, commit, push. A new, empty shared repo starts with the same loop: importing a
+converge through one repo. The order is: pull, import, export, commit, push. It keeps
+git conflict-free while each row changes in only one home between syncs; two homes
+that both commit a change to the same row before either pushes get a git content
+conflict on that row's file when the second one pulls. A new, empty shared repo starts with the same loop: importing a
 directory that holds no architect data (see `is_empty_share`) imports nothing.
 
 Status only moves forward: a superseded or retired pattern never becomes active again

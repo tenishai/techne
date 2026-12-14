@@ -8,7 +8,7 @@ import pytest
 from click.testing import CliRunner
 
 from techne.core.architect import ARCHITECT_SCHEMA
-from techne.core.pattern_share import ShareFormatError, export_dir, import_dir
+from techne.core.pattern_share import ShareFormatError, export_dir, import_dir, is_empty_share
 from techne.core.patterns import (
     add_pattern,
     add_relation,
@@ -262,6 +262,23 @@ def test_a_directory_without_format_is_refused(tmp_path):
     with pytest.raises(ShareFormatError, match="FORMAT.json"):
         import_dir(fresh, tmp_path / "share")
     assert all(not v for v in _rows(fresh).values())
+
+
+@pytest.mark.parametrize(
+    "layout",
+    ["FORMAT.json", "file:patterns"]
+    + [f"dir:{sub}" for sub in ("investigations", "patterns", "applies", "relations", "outcomes")],
+)
+def test_any_trace_of_an_export_is_not_empty(tmp_path, layout):
+    """Each thing an export writes, alone, makes a directory not empty: FORMAT.json,
+    a file named after a table, or any one table subdirectory."""
+    if layout == "FORMAT.json":
+        (tmp_path / "FORMAT.json").write_text("{}")
+    elif layout.startswith("file:"):
+        (tmp_path / layout[5:]).write_text("")
+    else:
+        (tmp_path / layout[4:]).mkdir()
+    assert is_empty_share(tmp_path) is False
 
 
 def test_an_empty_directory_imports_nothing(tmp_path):
