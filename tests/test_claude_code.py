@@ -2007,6 +2007,9 @@ class TestSessionStartReadsSource:
         assert not stash, "nothing would ever claim a stash with the prompt hook off"
 
     def test_context_is_deferred_when_only_coord_runs_the_prompt_hook(self, tmp_path):
+        # The pair splits the gate's two mutations: the test above fails if the gate is
+        # REMOVED (the old code stashed with every block off); this one fails if it is
+        # INVERTED, and pins that deferral still happens when the prompt hook runs.
         only_coord = "  per_turn_recall: false\n  coord_on_prompt: true\n"
         out, stash = self._run(tmp_path, "coordonly", {"session_id": "s-coordonly"}, only_coord)
         assert "hookSpecificOutput" not in out, out
