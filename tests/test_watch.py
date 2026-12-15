@@ -433,7 +433,7 @@ def test_watch_raises_startup_config_error_when_watchdog_missing(
 
     with pytest.raises(
         StartupConfigError,
-        match=r"pip install .tenish-techne\[watch\] @ git\+https://github\.com/tenishai/techne\.git",
+        match=r"pip install .tenish-techne\[watch\].",
     ):
         watch(config, install_signal_handlers=False)
 
