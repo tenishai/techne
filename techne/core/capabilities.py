@@ -285,8 +285,9 @@ def install_command_for(
       case gets `uv pip install -e` instead (#1128).
     - pipx venv: the pipx form, as before.
     - uv tool venv: `uv tool install` (those venvs have no pip).
-    - any other venv: that venv's pip, with the git URL. Never plain
-      `tenish-techne[recommended]`: PyPI has no `tenish-techne`, so that fails.
+    - any other venv: that venv's pip, installing `tenish-techne[recommended]` from PyPI,
+      pinned to this version when it is a release (never a bare `techne[...]`: PyPI's
+      `techne` is an unrelated package).
     - no venv: the pipx form, the documented install.
     """
     import re

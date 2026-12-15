@@ -1953,7 +1953,7 @@ class TestDriftReachesTheOperator:
 class TestSessionStartReadsSource:
     """Issue #906: resume/clear/compact get a reactivation line, not the full banner."""
 
-    def _run(self, tmp_path, name, payload):
+    def _run(self, tmp_path, name, payload, hooks_extra=""):
         import json as _json
         import os as _os
         import subprocess as _sp
@@ -1970,6 +1970,7 @@ class TestSessionStartReadsSource:
         techne_home.mkdir(parents=True)
         (techne_home / "config.yaml").write_text(
             "platform: claude-code\nhooks:\n  post_tool_use: true\n  codex_grep_assist: true\n"
+            + hooks_extra
         )
         (cc_dir / "settings.json").write_text("{}")  # guaranteed drift for the operator
         env = {
@@ -1993,6 +1994,23 @@ class TestSessionStartReadsSource:
         finally:
             conn.close()
         return _json.loads(r.stdout), stash
+
+    def test_context_is_inline_when_no_prompt_hook_would_claim_it(self, tmp_path):
+        # Every UserPromptSubmit block off: init registers no prompt hook, so a stash
+        # would never be claimed. The context must go out inline (Prudence, PR 1450).
+        off = (
+            "  per_turn_recall: false\n  coord_on_prompt: false\n"
+            "  per_turn_seed: false\n  startup_directive: false\n"
+        )
+        out, stash = self._run(tmp_path, "noprompt", {"session_id": "s-noprompt"}, off)
+        assert out.get("hookSpecificOutput", {}).get("additionalContext"), out
+        assert not stash, "nothing would ever claim a stash with the prompt hook off"
+
+    def test_context_is_deferred_when_only_coord_runs_the_prompt_hook(self, tmp_path):
+        only_coord = "  per_turn_recall: false\n  coord_on_prompt: true\n"
+        out, stash = self._run(tmp_path, "coordonly", {"session_id": "s-coordonly"}, only_coord)
+        assert "hookSpecificOutput" not in out, out
+        assert stash and stash.get("summary"), "the prompt hook runs, so the context waits for it"
 
     @pytest.mark.parametrize("source", ["resume", "clear", "compact"])
     def test_a_warm_start_gets_the_reactivation_line(self, tmp_path, source):

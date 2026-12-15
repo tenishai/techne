@@ -279,7 +279,11 @@ new one. A compound term such as `liminal-handler` or `tenishai/liminal` is not 
 0.21, `search.embedding_backend` and `search.embedding_model` reached only `techne init`;
 queries and `techne vectors backfill` used the default model. If you set either, the first
 backfill after upgrading finds the index stamped with the default, drops the vector tables
-and re-embeds the whole store with your override. Budget the time on a large store. An
+and re-embeds the whole store with your override. That can be the backfill the SessionStart
+hook runs (`--no-download`), so with the override's model already cached the first new
+session starts it, inside that hook's 120-second limit. Run `techne vectors backfill`
+yourself right after upgrading to choose when it happens, and budget the time on a large
+store. An
 override this Python cannot load (such as `fastembed` on 3.14) now turns the vector channel
 off instead of quietly using the default.
 

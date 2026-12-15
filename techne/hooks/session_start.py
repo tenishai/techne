@@ -770,7 +770,17 @@ def _run_phases_2_to_9(
                 if band:
                     summary = f"{summary}\n\n{band}"
         deferred = False
-        if config.hooks.defer_session_start_context and session_id and not reactivation:
+        # Defer only when the UserPromptSubmit hook will run and claim the stash. With
+        # every one of its blocks off, init registers no such hook, so a stash would
+        # never be delivered and the session would lose its context (Prudence, PR 1450).
+        from techne.hooks.user_prompt_submit import hook_enabled
+
+        if (
+            config.hooks.defer_session_start_context
+            and session_id
+            and not reactivation
+            and hook_enabled(config)
+        ):
             try:
                 from techne.core.database import connect
                 from techne.core.extension_state import prune_stale, set_state

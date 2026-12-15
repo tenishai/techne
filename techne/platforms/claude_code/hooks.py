@@ -948,8 +948,9 @@ def register_hooks(config: Config, *, allow_worktree: bool = False):
 
     # UserPromptSubmit per-turn recall (techne#109/#277) — ON by default (#1020), experimental.
     # The DYNAMIC per-turn complement to the stable SessionStart injection: on each
-    # prompt, inject the durable facts most relevant to it. Gated on
-    # hooks.per_turn_recall; empty matcher (UserPromptSubmit isn't tool-scoped). It's
+    # prompt, inject the durable facts most relevant to it. Gated on hook_enabled
+    # (below), not per_turn_recall alone; empty matcher (UserPromptSubmit isn't
+    # tool-scoped). It's
     # the sole techne UserPromptSubmit entry, so a flipped-off flag on re-init cleanly
     # removes it (the strip drops any prior techne UserPromptSubmit group).
     # Registered when ANY of the hook's five blocks is on, the gate the hook itself and
