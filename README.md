@@ -230,7 +230,7 @@ helper allows an install unaudited, `watch`/`codex` subcommands are unavailable)
 
 Combine freely — extras compose: `pip install -e ".[vectors,watch,llm]"`. For a
 non-editable install from PyPI, name the extras on the distribution:
-`pipx install "tenish-techne[recommended]"`, or `pipx install "tenish-techne[recommended]==0.20.0"` to pin a release.
+`pipx install "tenish-techne[recommended]"`, or `pipx install "tenish-techne[recommended]==0.21.0"` to pin a release.
 
 **Python 3.14 note:** `fastembed` pulls in `onnxruntime` which has no 3.14 wheel yet. `techne` auto-selects `model2vec` (a numpy-only static embedding backend, no onnxruntime/torch) as the vector backend on 3.14+ instead. FTS5 search works fully on every supported Python (3.11+); vector search works via whichever backend is available.
 
@@ -264,6 +264,24 @@ The techne wheel itself is **1.3 MB** (`pip wheel --no-deps`); effectively all o
 Note the smaller model was chosen on merit rather than only availability: `potion-base-8M` (256-d) measured *better* than `potion-retrieval-32M` (512-d) for natural-language paraphrase queries, which is how recall is actually used.
 
 `embedding_backend: ""` means **auto-select, not disabled** — so read the live backend from `techne vectors status` rather than inferring it from an empty config value.
+
+### Container image
+
+From 0.21.0 every release also publishes `ghcr.io/tenishai/techne:vX.Y.Z` (and the
+commit's short sha) for linux/amd64 and linux/arm64. It pulls without a login, and there
+is no `latest` tag, so name the version. The image runs the MCP server over stdio with the
+`[vectors]` extra and keeps its store in `/root/.techne`; mount a volume there, or the
+store is deleted with the container:
+
+```bash
+docker run -i --rm -v techne-home:/root/.techne ghcr.io/tenishai/techne:v0.21.0
+# the CLI, against the same store:
+docker run --rm -v techne-home:/root/.techne --entrypoint techne \
+  ghcr.io/tenishai/techne:v0.21.0 architect search "memory"
+```
+
+The image registers no hooks. Capture and per-turn recall need techne installed where
+Claude Code runs (the `pipx` path above).
 
 ---
 

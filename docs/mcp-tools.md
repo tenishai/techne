@@ -35,6 +35,8 @@ Call this when you need breadth across history — search across sessions, threa
 
 Both `techne_search` and `techne_recall` take an optional `row_chars` (integer, 500 to 20000; default 500): the per-row character cap for knowledge rows. It applies to local rows only; observations, threads and rows from federated remotes keep their own caps.
 
+When the vector channel failed during the call (a vector index of the wrong width, or a corrupt one), both tools add a `degraded` field naming the reason, and the rows are keyword matches only. A missing `degraded` field means the vector channel ran or was never configured; it is not a claim that semantic search found nothing. `techne search` prints the same reason on stderr as a `degraded:` line.
+
 ### `techne_resume`
 
 Get the current resume state — active threads and hot facts for session start

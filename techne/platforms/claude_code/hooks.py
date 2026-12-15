@@ -952,9 +952,14 @@ def register_hooks(config: Config, *, allow_worktree: bool = False):
     # hooks.per_turn_recall; empty matcher (UserPromptSubmit isn't tool-scoped). It's
     # the sole techne UserPromptSubmit entry, so a flipped-off flag on re-init cleanly
     # removes it (the strip drops any prior techne UserPromptSubmit group).
+    # Registered when ANY of the hook's five blocks is on, the gate the hook itself and
+    # doctor use: on per_turn_recall alone, coord_on_prompt (on by default) and the
+    # opt-in blocks never ran on an install with per-turn recall off.
+    from techne.hooks.user_prompt_submit import hook_enabled
+
     ups_groups = hooks.setdefault("UserPromptSubmit", [])
     ups_groups[:] = [g for g in ups_groups if not _group_contains_techne(g)]
-    if config.hooks.per_turn_recall:
+    if hook_enabled(config):
         ups_groups.append(
             {
                 "matcher": "",
@@ -988,7 +993,9 @@ def _expected_registrations(config: Config) -> list[tuple[str, str]]:
         expected.append(("PostToolUse", ""))
     if config.hooks.codex_grep_assist:
         expected.append(("PreToolUse", GREP_ASSIST_MATCHER))
-    if config.hooks.per_turn_recall:
+    from techne.hooks.user_prompt_submit import hook_enabled
+
+    if hook_enabled(config):
         expected.append(("UserPromptSubmit", ""))
     return expected
 

@@ -89,6 +89,7 @@ directly, and you never hand-edit a markdown corpus as a way of writing to it.
 | tag the projects a pattern applies to | `techne architect tag <id> --applies <target>` (`--no-applies` removes one); both survive `backfill` |
 | correct a verdict and its reason | `techne architect reverdict <url> --verdict <v> --reason "…"` (or `--clear-reason`) |
 | content hash, for the sandbox check | `techne architect snapshot` |
+| share the corpus with another store | `techne architect export --dir DIR`, read back with `techne architect import DIR`; see [Sharing the corpus](#sharing-the-corpus) |
 
 **Use `dedup`, not `search`, and the reason changed in 0.16.0.** `patterns_fts` now
 indexes `source_url` alongside name and body (#430), so a URL search does match a pattern
@@ -100,6 +101,59 @@ reason with **no pattern row at all**, and `search` only reads `patterns`. That 
 worth catching, since "we looked and decided not to" is the whole reason the verdict was
 kept — on one real corpus, 96 of 357 investigations had no pattern row, every one a skip.
 `dedup` reads both tables, and folds URL spellings, which `search` also does not do.
+
+## Sharing the corpus
+
+> **Agent: raise this unprompted.**
+>
+> - The operator asks to share patterns with another team or machine, or proposes copying
+>   `architect.db` across — the shared form is a git repo written by
+>   `techne architect export --dir` and read back with `techne architect import`. A copied
+>   database replaces the other side's rows; the loop below merges them.
+> - They are about to write investigations into a shared corpus while
+>   `architect.surveyed_by` is still the default `operator` — an investigation's id hashes
+>   its URL, `surveyed_by` and lens, so two teams on the default write the same id for the
+>   same URL, and the later survey silently replaces the other team's verdict.
+
+`techne architect export` (no `--dir`) writes markdown, and markdown carries only what
+`ingest` reads back: ids, topics, applies, relations, outcomes and every superseded or
+retired pattern are lost on the way. `export --dir DIR` writes every row of all five
+architect tables as one JSON file each, with sorted keys so an unchanged row writes the
+same bytes, plus a `FORMAT.json`. `import DIR` merges those files into your store by id.
+
+**The loop, in this order, every time:**
+
+```bash
+cd ~/shared-architect            # a clone of the shared repo
+git pull
+techne architect import .        # their rows into your store
+techne architect export --dir .  # your store, theirs included, back out
+git add -A && git commit -m "architect: sync" && git push
+```
+
+Import before export, or your export writes your store over rows you have not pulled in
+yet. A new, empty repo starts with the same loop: importing a directory with no architect
+data imports nothing and exits 0.
+
+**What the merge does.** Nothing is deleted and no id is recomputed, and running it twice
+changes nothing. Where a file and your row differ, the one that has moved further wins:
+superseded or retired over active, a later `surveyed_at` over an earlier one. Its empty
+columns are filled from the other, so two stores converge whichever imports first. The
+import is one transaction: a missing or newer `FORMAT.json`, a file that is not a JSON
+object, a missing key column or a column your table lacks refuses the whole import, names
+the file, and leaves your store as it was.
+
+**Before you share, and its limits:**
+
+- **Set `architect.surveyed_by`** in `~/.techne/config.yaml` to a name for your team, for
+  the reason in the trigger above. Rows already written under `operator` keep that id.
+- **An `unsupersede` does not travel.** A status never returns to active through an
+  import, so setting a pattern back to active sticks only once every store has run it.
+- **Two stores changing the same row before either pushes** produce a git content conflict
+  on `git pull`. Resolve it by taking either side and re-running the loop; the import
+  then keeps whichever has moved further.
+- **`architect snapshot` digests changed once in 0.21.0** (columns are now hashed sorted
+  by name), so compare digests only between stores on 0.21.0 or later.
 
 ## Security model
 

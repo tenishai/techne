@@ -1202,13 +1202,47 @@ class TestHookDrift:
     def test_missing_userpromptsubmit_when_recall_flag_flipped_on(self, fake_home, cfg):
         # Same silent-no-op incident shape as grep-assist: the flag is flipped ON in
         # config without a re-init → UserPromptSubmit never registered.
-        cfg.hooks = HookConfig(post_tool_use=True, per_turn_recall=False)
+        cfg.hooks = HookConfig(post_tool_use=True, per_turn_recall=False, coord_on_prompt=False)
         claude_code.register_hooks(cfg)
 
         cfg.hooks = HookConfig(post_tool_use=True, per_turn_recall=True)
         drift = claude_code.check_hook_drift(cfg)
         assert any("UserPromptSubmit" in w and "NOT registered" in w for w in drift), drift
         assert not any("SessionStart" in w for w in drift), drift
+
+    @pytest.mark.parametrize(
+        "flag", ["coord_on_prompt", "per_turn_seed", "startup_directive"]
+    )
+    def test_userpromptsubmit_registered_for_any_block_not_only_recall(
+        self, fake_home, cfg, flag
+    ):
+        # With per_turn_recall off, init registered no UserPromptSubmit hook, so
+        # coord_on_prompt (on by default) and the opt-in blocks never ran, while the
+        # hook's own gate and doctor's liveness check counted each as enough.
+        flags = {"coord_on_prompt": False, "per_turn_seed": False, "startup_directive": False}
+        flags[flag] = True
+        cfg.hooks = HookConfig(post_tool_use=True, per_turn_recall=False, **flags)
+        claude_code.register_hooks(cfg)
+        assert claude_code.check_hook_drift(cfg) == []
+        from techne.platforms.claude_code import hooks as hooks_mod
+
+        settings = json.loads(hooks_mod.SETTINGS_PATH.read_text())
+        assert "UserPromptSubmit" in settings["hooks"], settings["hooks"].keys()
+
+    def test_no_userpromptsubmit_when_every_block_is_off(self, fake_home, cfg):
+        cfg.hooks = HookConfig(
+            post_tool_use=True,
+            per_turn_recall=False,
+            coord_on_prompt=False,
+            per_turn_seed=False,
+            startup_directive=False,
+        )
+        claude_code.register_hooks(cfg)
+        from techne.platforms.claude_code import hooks as hooks_mod
+
+        settings = json.loads(hooks_mod.SETTINGS_PATH.read_text())
+        assert "UserPromptSubmit" not in settings["hooks"]
+        assert claude_code.check_hook_drift(cfg) == []
 
     def test_orphaned_posttooluse_when_flag_flipped_off(self, fake_home, cfg):
         # Reverse drift: PostToolUse was registered, then the flag was turned off in

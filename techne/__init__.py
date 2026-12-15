@@ -99,16 +99,20 @@ __all__ = [
 # old name until it is reinstalled, so lookups fall back to it.
 DIST_NAMES = ("tenish-techne", "techne")
 DIST_NAME = DIST_NAMES[0]
-# How to install techne with extras, for hints. PyPI's `techne` is an unrelated
-# package, so a hint must never be a bare `pip install techne[...]`.
-INSTALL_URL = "git+https://github.com/tenishai/techne.git"
+# How to install techne with extras, for hints. The package is on PyPI as
+# tenish-techne (from 0.20.0); PyPI's `techne` is an unrelated package, so a hint must
+# never be a bare `pip install techne[...]`. Hints named a git URL until 0.21.0.
 
 
-def install_spec(extras: str = "", ref: str = "") -> str:
-    """A pip requirement for this package from git, e.g. for an error hint."""
+def install_spec(extras: str = "", version: str = "") -> str:
+    """A pip requirement for this package from PyPI, e.g. for an error hint.
+
+    ``version`` pins it (``tenish-techne[recommended]==0.21.0``); leave it empty for
+    the newest release.
+    """
     extra = f"[{extras}]" if extras else ""
-    at = f"@{ref}" if ref else ""
-    return f"{DIST_NAME}{extra} @ {INSTALL_URL}{at}"
+    pin = f"=={version}" if version else ""
+    return f"{DIST_NAME}{extra}{pin}"
 
 
 def _distribution():

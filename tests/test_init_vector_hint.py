@@ -31,9 +31,10 @@ def test_standalone_init_says_search_is_keyword_only_without_a_backend(isolated,
     monkeypatch.setattr("techne.core.embeddings.backend_available", lambda: False)
     out = _init("--platform", "standalone")
     assert "keyword-only" in out, out
-    assert "tenish-techne[recommended] @ git+https://github.com/tenishai/techne.git@" in out, (
-        "the hint must give the git install form: PyPI `techne` is an unrelated package"
+    assert "tenish-techne[recommended]" in out, (
+        "the hint must name tenish-techne: PyPI `techne` is an unrelated package"
     )
+    assert "git+" not in out, "the package is on PyPI; the hint must not send users to git"
     assert "techne vectors backfill" in out
 
 
@@ -71,7 +72,7 @@ def test_the_install_hint_never_prints_a_non_release_tag(isolated, monkeypatch):
     monkeypatch.setattr("techne.core.embeddings.backend_available", lambda: False)
     monkeypatch.setattr("techne.cli.__version__", "0.0.0+unknown")
     out = _init("--platform", "standalone")
-    assert "techne.git@<tag>" in out
+    assert '"tenish-techne[recommended]"' in out, "a non-release build pins nothing"
     assert "0.0.0+unknown" not in out
 
 
