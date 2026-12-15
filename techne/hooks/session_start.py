@@ -770,9 +770,12 @@ def _run_phases_2_to_9(
                 if band:
                     summary = f"{summary}\n\n{band}"
         deferred = False
-        # Defer only when the UserPromptSubmit hook will run and claim the stash. With
-        # every one of its blocks off, init registers no such hook, so a stash would
-        # never be delivered and the session would lose its context (Prudence, PR 1450).
+        # Defer only when the config says the UserPromptSubmit hook has work to do, so
+        # init registers it and it claims the stash. With every one of its blocks off,
+        # init registers no such hook, so a stash would never be delivered and the
+        # session would lose its context (Prudence, PR 1450). This reads the config,
+        # not settings.json: an install that has not re-run init since enabling a
+        # block still loses the context, and doctor's drift check reports that.
         from techne.hooks.user_prompt_submit import hook_enabled
 
         if (
