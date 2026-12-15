@@ -28,6 +28,13 @@
 
 FROM python:3.12-slim
 
+# Take the Debian security fixes released since the base image was built. Without
+# this, release.yml's scan (high or critical with a fix) fails whenever the slim
+# image lags the archive, as it did for openssl and libc on 2026-12-14.
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 # Copy repo and install as editable so running code == repo HEAD

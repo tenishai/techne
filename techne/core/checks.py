@@ -507,16 +507,9 @@ _PRODUCER_SILENT_AFTER = timedelta(days=7)
 #: never be interpreted without its gate.
 def _user_prompt_submit_enabled(c) -> bool:
     """Mirror of user_prompt_submit.main's early-exit gate (techne#1328)."""
-    from techne.hooks.user_prompt_submit import inbound_recall_armed
+    from techne.hooks.user_prompt_submit import hook_enabled
 
-    h = c.hooks
-    return bool(
-        h.per_turn_recall
-        or h.per_turn_seed
-        or h.startup_directive
-        or h.coord_on_prompt
-        or inbound_recall_armed(c)
-    )
+    return hook_enabled(c)
 
 
 _HOOK_CONFIG_GATE = {

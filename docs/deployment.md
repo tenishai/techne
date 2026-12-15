@@ -250,7 +250,7 @@ take a while on a large store. Pass `--no-vectors` to skip it; search then stays
 keyword-only until you run `techne vectors backfill`. A failed download prints how to
 finish later and does not fail init.
 
-Three more consequences that neither the upgrade output nor `techne doctor` will tell you
+Consequences that neither the upgrade output nor `techne doctor` will tell you
 about:
 
 **A store with patterns tagged outside `techne` needs one line of config (0.18+).**
@@ -274,6 +274,23 @@ search for the common word "agents". Aliases are looked up by whole query words.
 multi-word old name is found from its new name (`{'old name': newname}` lets a search for
 `newname` reach bodies saying "old name"), but searching the old words does not reach the
 new one. A compound term such as `liminal-handler` or `tenishai/liminal` is not expanded.
+
+**An embedding override costs one full re-embed after upgrading to 0.21 (#1260).** Before
+0.21, `search.embedding_backend` and `search.embedding_model` reached only `techne init`;
+queries and `techne vectors backfill` used the default model. If you set either, the first
+backfill after upgrading finds the index stamped with the default, drops the vector tables
+and re-embeds the whole store with your override. That can be the backfill the SessionStart
+hook runs (`--no-download`), so with the override's model already cached the first new
+session starts it, inside that hook's 120-second limit. Run `techne vectors backfill`
+yourself right after upgrading to choose when it happens, and budget the time on a large
+store. An
+override this Python cannot load (such as `fastembed` on 3.14) now turns the vector channel
+off instead of quietly using the default.
+
+**`architect snapshot` digests change once at 0.21 (#1366).** Columns are now hashed sorted
+by name, so the same rows give the same digest in every store. A digest taken before the
+upgrade never matches one taken after it, so retake the "before" snapshot of an
+investigation that spans the upgrade.
 
 **Architect search can rerank its top 20 with a cross-encoder, off by default.** Set
 `architect.rerank: minilm` and install the `rerank` extra (`numpy`, `safetensors`,

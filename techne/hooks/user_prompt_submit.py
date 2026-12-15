@@ -728,6 +728,25 @@ def _build_context(
 INBOUND_TURN_PREFIX = "inbound_recall:turn"
 
 
+def hook_enabled(config) -> bool:
+    """True when any of the hook's five blocks is on, so the hook has work to do.
+
+    The one gate for this hook: ``main`` exits early without it, ``techne init``
+    registers the hook only with it (``register_hooks``), and doctor's liveness check
+    reads it (``checks._user_prompt_submit_enabled``). Init used to register on
+    ``per_turn_recall`` alone, so with that flag off ``coord_on_prompt``,
+    ``per_turn_seed``, ``startup_directive`` and ``inbound_recall`` never ran.
+    """
+    h = config.hooks
+    return bool(
+        h.per_turn_recall
+        or h.per_turn_seed
+        or h.startup_directive
+        or h.coord_on_prompt
+        or inbound_recall_armed(config)
+    )
+
+
 def inbound_recall_armed(config) -> bool:
     """True when the inbound rail may run: switched on AND given a vector floor.
 
@@ -987,13 +1006,7 @@ def main() -> None:
     # The hook's five independent blocks; with none of them on it is a no-op. Doctor's
     # `checks._user_prompt_submit_enabled` mirrors this gate (#1328).
     # No marker: see the note at the top of main().
-    if not (
-        config.hooks.per_turn_recall
-        or config.hooks.per_turn_seed
-        or config.hooks.startup_directive
-        or config.hooks.coord_on_prompt
-        or inbound_recall_armed(config)
-    ):
+    if not hook_enabled(config):
         sys.exit(0)
 
     blocks: list[str] = []

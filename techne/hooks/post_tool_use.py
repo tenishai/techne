@@ -1322,7 +1322,7 @@ def _inbound_slot(config: Config, session_id: str, *, take: bool) -> str:
     With ``take`` an open slot is also claimed, atomically: BEGIN IMMEDIATE holds
     the write lock across the read and the write, so two tool results finishing
     together cannot both deliver. "no-marker" means UserPromptSubmit never
-    stamped this session (it is installed with ``hooks.per_turn_recall``); with
+    stamped this session (init installs it when ``user_prompt_submit.hook_enabled`` is true); with
     no turn boundary the once-per-prompt cap cannot be kept, so it counts as
     closed.
     """

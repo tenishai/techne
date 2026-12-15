@@ -1202,13 +1202,47 @@ class TestHookDrift:
     def test_missing_userpromptsubmit_when_recall_flag_flipped_on(self, fake_home, cfg):
         # Same silent-no-op incident shape as grep-assist: the flag is flipped ON in
         # config without a re-init → UserPromptSubmit never registered.
-        cfg.hooks = HookConfig(post_tool_use=True, per_turn_recall=False)
+        cfg.hooks = HookConfig(post_tool_use=True, per_turn_recall=False, coord_on_prompt=False)
         claude_code.register_hooks(cfg)
 
         cfg.hooks = HookConfig(post_tool_use=True, per_turn_recall=True)
         drift = claude_code.check_hook_drift(cfg)
         assert any("UserPromptSubmit" in w and "NOT registered" in w for w in drift), drift
         assert not any("SessionStart" in w for w in drift), drift
+
+    @pytest.mark.parametrize(
+        "flag", ["coord_on_prompt", "per_turn_seed", "startup_directive"]
+    )
+    def test_userpromptsubmit_registered_for_any_block_not_only_recall(
+        self, fake_home, cfg, flag
+    ):
+        # With per_turn_recall off, init registered no UserPromptSubmit hook, so
+        # coord_on_prompt (on by default) and the opt-in blocks never ran, while the
+        # hook's own gate and doctor's liveness check counted each as enough.
+        flags = {"coord_on_prompt": False, "per_turn_seed": False, "startup_directive": False}
+        flags[flag] = True
+        cfg.hooks = HookConfig(post_tool_use=True, per_turn_recall=False, **flags)
+        claude_code.register_hooks(cfg)
+        assert claude_code.check_hook_drift(cfg) == []
+        from techne.platforms.claude_code import hooks as hooks_mod
+
+        settings = json.loads(hooks_mod.SETTINGS_PATH.read_text())
+        assert "UserPromptSubmit" in settings["hooks"], settings["hooks"].keys()
+
+    def test_no_userpromptsubmit_when_every_block_is_off(self, fake_home, cfg):
+        cfg.hooks = HookConfig(
+            post_tool_use=True,
+            per_turn_recall=False,
+            coord_on_prompt=False,
+            per_turn_seed=False,
+            startup_directive=False,
+        )
+        claude_code.register_hooks(cfg)
+        from techne.platforms.claude_code import hooks as hooks_mod
+
+        settings = json.loads(hooks_mod.SETTINGS_PATH.read_text())
+        assert "UserPromptSubmit" not in settings["hooks"]
+        assert claude_code.check_hook_drift(cfg) == []
 
     def test_orphaned_posttooluse_when_flag_flipped_off(self, fake_home, cfg):
         # Reverse drift: PostToolUse was registered, then the flag was turned off in
@@ -1919,7 +1953,7 @@ class TestDriftReachesTheOperator:
 class TestSessionStartReadsSource:
     """Issue #906: resume/clear/compact get a reactivation line, not the full banner."""
 
-    def _run(self, tmp_path, name, payload):
+    def _run(self, tmp_path, name, payload, hooks_extra=""):
         import json as _json
         import os as _os
         import subprocess as _sp
@@ -1936,6 +1970,7 @@ class TestSessionStartReadsSource:
         techne_home.mkdir(parents=True)
         (techne_home / "config.yaml").write_text(
             "platform: claude-code\nhooks:\n  post_tool_use: true\n  codex_grep_assist: true\n"
+            + hooks_extra
         )
         (cc_dir / "settings.json").write_text("{}")  # guaranteed drift for the operator
         env = {
@@ -1959,6 +1994,26 @@ class TestSessionStartReadsSource:
         finally:
             conn.close()
         return _json.loads(r.stdout), stash
+
+    def test_context_is_inline_when_no_prompt_hook_would_claim_it(self, tmp_path):
+        # Every UserPromptSubmit block off: init registers no prompt hook, so a stash
+        # would never be claimed. The context must go out inline (Prudence, PR 1450).
+        off = (
+            "  per_turn_recall: false\n  coord_on_prompt: false\n"
+            "  per_turn_seed: false\n  startup_directive: false\n"
+        )
+        out, stash = self._run(tmp_path, "noprompt", {"session_id": "s-noprompt"}, off)
+        assert out.get("hookSpecificOutput", {}).get("additionalContext"), out
+        assert not stash, "nothing would ever claim a stash with the prompt hook off"
+
+    def test_context_is_deferred_when_only_coord_runs_the_prompt_hook(self, tmp_path):
+        # The pair splits the gate's two mutations: the test above fails if the gate is
+        # REMOVED (the old code stashed with every block off); this one fails if it is
+        # INVERTED, and pins that deferral still happens when the prompt hook runs.
+        only_coord = "  per_turn_recall: false\n  coord_on_prompt: true\n"
+        out, stash = self._run(tmp_path, "coordonly", {"session_id": "s-coordonly"}, only_coord)
+        assert "hookSpecificOutput" not in out, out
+        assert stash and stash.get("summary"), "the prompt hook runs, so the context waits for it"
 
     @pytest.mark.parametrize("source", ["resume", "clear", "compact"])
     def test_a_warm_start_gets_the_reactivation_line(self, tmp_path, source):

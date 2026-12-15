@@ -143,7 +143,9 @@ architect_search("memory")
 }
 ```
 
-CLI: `techne architect search`, `techne architect ingest`.
+CLI: `techne architect search`, `techne architect ingest`. To share the corpus with another
+team through a git repo, `techne architect export --dir` and `techne architect import`:
+see [Sharing the corpus](investigating.md#sharing-the-corpus).
 
 `architect_search` and `pattern_search` read the **same corpus**. The difference is
 which way you are thinking: `architect_search` addresses the *domain*,
@@ -346,7 +348,7 @@ populate command, and where the filler lives when it is not in this repo.
 |---|---|---|---|
 | **archivist** | on by default (`local`); the `[vectors]` extra adds vector search, then `techne init` (or `techne vectors backfill`) embeds rows already stored | `techne_store` from your agent, or `techne knowledge add` | **yes** — it is your own memory |
 | **librarian** | on by default — **FTS only, by construction** | `techne librarian index-transcripts` · `techne librarian index-markdown DIR` | **yes**, but nothing runs it for you — see below |
-| **architect** | on by default | `techne architect add` for one pattern · `techne architect ingest FILE.md` for a corpus | **yes** — `add` ships, and so do the richer procedures: `techne guide investigating` / `techne guide surveying`, with `investigate-url` / `survey-field` stub skills installed by `techne init --skills` |
+| **architect** | on by default | `techne architect add` for one pattern · `techne architect ingest FILE.md` for a corpus · `techne architect import DIR` for a corpus another store wrote with `export --dir` | **yes** — `add` ships, and so do the richer procedures: `techne guide investigating` / `techne guide surveying`, with `investigate-url` / `survey-field` stub skills installed by `techne init --skills` |
 | **codex** | the `[codex]` extra | `techne codex index .` · `codex index-all` · `codex watch` | **yes** |
 
 ### Installing `[vectors]` does not backfill what you already stored

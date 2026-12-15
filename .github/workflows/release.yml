@@ -218,6 +218,11 @@ jobs:
           only-fixed: true
           output-format: table
 
+      # The sibling repos' release jobs build a wheel into dist/ first; this one builds
+      # none, and sbom-action does not create the output file's folder.
+      - name: A folder for the SBOM
+        run: mkdir -p dist
+
       - name: SBOM
         uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c  # v0.24.3
         with:

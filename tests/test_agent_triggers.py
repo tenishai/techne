@@ -606,6 +606,9 @@ TRIGGER_WITNESSES = {
         "test_the_dedup_step_the_url_trigger_names_exists",
     "reports `research-readonly` **absent or widened**":
         "test_the_sandbox_the_trigger_names_is_installable",
+    # techne#1366 — sharing the corpus through a git repo.
+    "share patterns with another team or machine": "test_the_sharing_loop_the_trigger_names_exists",
+    "write investigations into a shared corpus": "test_the_sharing_loop_the_trigger_names_exists",
     "about to build something substantial": "test_the_survey_guide_teaches_the_same_sandbox",
     '"the landscape" or "who else does this"': "test_the_survey_guide_teaches_the_same_sandbox",
     # techne#575/#727/#814 — the release checklist. Three releases each dropped a
@@ -1524,4 +1527,27 @@ def test_nothing_automates_publishing_the_github_release():
         f"something in CI now publishes a GitHub Release: {publishers}. docs/releasing.md "
         f"tells the operator to run `gh release create` by hand and the trigger tells an "
         f"agent to flag a tag with no Release — both are now wrong."
+    )
+
+
+def test_the_sharing_loop_the_trigger_names_exists():
+    """The sharing trigger (techne#1366) names `export --dir`, `import`, and a default
+    `surveyed_by` that is part of an investigation's id. If any of the three changes, the
+    trigger is advice about a surface that no longer exists, so re-read it."""
+    from click.testing import CliRunner
+
+    from techne.cli import main as cli
+    from techne.config import ArchitectConfig
+    from techne.core import patterns
+
+    runner = CliRunner()
+    export = runner.invoke(cli, ["architect", "export", "--help"])
+    assert export.exit_code == 0 and "--dir" in export.output
+    imp = runner.invoke(cli, ["architect", "import", "--help"])
+    assert imp.exit_code == 0, "`techne architect import` is gone; the trigger names it"
+    assert ArchitectConfig().surveyed_by == "operator"
+    a = patterns._hash("https://x", "operator", "infra")
+    assert a == patterns._hash("https://x", "operator", "infra")
+    assert a != patterns._hash("https://x", "team-b", "infra"), (
+        "surveyed_by is no longer part of the investigation id; the trigger's reason is stale"
     )

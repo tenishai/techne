@@ -285,8 +285,9 @@ def install_command_for(
       case gets `uv pip install -e` instead (#1128).
     - pipx venv: the pipx form, as before.
     - uv tool venv: `uv tool install` (those venvs have no pip).
-    - any other venv: that venv's pip, with the git URL. Never plain
-      `tenish-techne[recommended]`: PyPI has no `tenish-techne`, so that fails.
+    - any other venv: that venv's pip, installing `tenish-techne[recommended]` from PyPI,
+      pinned to this version when it is a release (never a bare `techne[...]`: PyPI's
+      `techne` is an unrelated package).
     - no venv: the pipx form, the documented install.
     """
     import re
@@ -300,10 +301,12 @@ def install_command_for(
             return f'{cd}uv pip install --python {python} -e ".[recommended]"'
         return f'{cd}{python} -m pip install -e ".[recommended]"'
 
-    tag = f"v{version}" if re.fullmatch(r"\d+\.\d+\.\d+", version) else "<tag>"
+    # A release pins itself; a dev or local build (0.21.0+abc1234) has no PyPI
+    # version to pin, so its hint takes the newest release.
+    pin = version if re.fullmatch(r"\d+\.\d+\.\d+", version) else ""
     from techne import install_spec
 
-    spec = f'"{install_spec("recommended", tag)}"'
+    spec = f'"{install_spec("recommended", pin)}"'
     venv = prefix.replace("\\", "/")
     if "/pipx/venvs/" in venv or prefix == base_prefix:
         return f"pipx install --force {spec}"

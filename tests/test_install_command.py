@@ -15,7 +15,7 @@ from techne.cli import main
 from techne.core import capabilities as caps
 from techne.core.capabilities import install_command_for
 
-GIT = '"tenish-techne[recommended] @ git+https://github.com/tenishai/techne.git@v0.17.0"'
+SPEC = '"tenish-techne[recommended]==0.17.0"'
 
 
 def _cmd(direct_url=None, prefix="/usr", base_prefix="/usr", executable="/usr/bin/python3"):
@@ -40,7 +40,7 @@ def test_editable_names_the_checkout_and_its_python():
 def test_a_non_editable_local_dir_is_not_treated_as_editable():
     du = {"url": "file:///home/u/src/techne", "dir_info": {}}
     out = _cmd(du, prefix="/home/u/venv", executable="/home/u/venv/bin/python")
-    assert out == f"/home/u/venv/bin/python -m pip install {GIT}"
+    assert out == f"/home/u/venv/bin/python -m pip install {SPEC}"
 
 
 def test_pipx_keeps_the_pipx_form():
@@ -48,21 +48,21 @@ def test_pipx_keeps_the_pipx_form():
         {"url": "https://github.com/tenishai/techne.git", "vcs_info": {"commit_id": "a" * 40}},
         prefix="/home/u/.local/share/pipx/venvs/techne",
     )
-    assert out == f"pipx install --force {GIT}"
+    assert out == f"pipx install --force {SPEC}"
 
 
 def test_plain_venv_uses_that_venvs_pip_and_the_git_url():
     out = _cmd(prefix="/home/u/venv", executable="/home/u/venv/bin/python")
-    assert out == f"/home/u/venv/bin/python -m pip install {GIT}"
+    assert out == f"/home/u/venv/bin/python -m pip install {SPEC}"
 
 
 def test_uv_tool_uses_uv():
     out = _cmd(prefix="/home/u/.local/share/uv/tools/techne")
-    assert out == f"uv tool install --force {GIT}"
+    assert out == f"uv tool install --force {SPEC}"
 
 
 def test_no_venv_falls_back_to_pipx():
-    assert _cmd() == f"pipx install --force {GIT}"
+    assert _cmd() == f"pipx install --force {SPEC}"
 
 
 def test_editable_dir_reads_pep610():
@@ -157,7 +157,7 @@ def test_the_real_direct_url_reads_a_non_editable_payload(monkeypatch):
     assert not (ctx["direct_url"].get("dir_info") or {}).get("editable")
 
     out = install_command_for("0.17.0", **ctx)
-    assert out == f"/home/u/venv/bin/python -m pip install {GIT}"
+    assert out == f"/home/u/venv/bin/python -m pip install {SPEC}"
 
 
 @pytest.mark.real_install_context
