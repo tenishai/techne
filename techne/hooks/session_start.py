@@ -388,7 +388,7 @@ def _run_phases_2_to_9(
 
     # After a compaction or clear, the reminders shown earlier are gone from the
     # context, so the next tool call shows the due ones once more (techne#1454).
-    if source in PRINCIPLE_REINJECT_SOURCES:
+    if isinstance(source, str) and source in PRINCIPLE_REINJECT_SOURCES:
         from techne.hooks.post_tool_use import reset_reminders_surfaced
 
         reset_reminders_surfaced(config, session_id)
