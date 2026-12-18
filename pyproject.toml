@@ -44,6 +44,11 @@ vectors = [
     # tests/test_static_direct.py is the equality tripwire that catches drift
     # in the encode() steps static_direct.py reimplements (Prudence, #1097 r1).
     "model2vec>=0.8.0,<0.10; python_version >= '3.14'",
+    # tokenizers 1.0.0 (2026-12-15) dropped Tokenizer.get_vocab, which model2vec,
+    # core/static_direct.py and core/query_embed.py all call, so a fresh install
+    # could not build the embedding model (techne#1457). Lift once they move to
+    # the 1.x vocabulary API.
+    "tokenizers<1",
     # Direct import in core/search.py and core/inference.py; currently satisfied
     # transitively via fastembed/model2vec but declared here to make the
     # dependency explicit.
@@ -66,7 +71,7 @@ watch = ["watchdog>=4.0"]
 # (`architect.rerank: minilm`, core/rerank.py). numpy only, no torch or
 # onnxruntime, so it installs on every platform techne supports. The model
 # (91 MB) downloads from Hugging Face on first use.
-rerank = ["numpy", "safetensors", "tokenizers", "huggingface_hub"]
+rerank = ["numpy", "safetensors", "tokenizers<1", "huggingface_hub"]
 # `codex` enables `techne codex index <repo>` — tree-sitter extraction of
 # Python, TypeScript and Go symbols and call/import edges into codex.db (techne#89, #1284).
 codex = [
