@@ -164,3 +164,30 @@ def test_post_compact_without_checkpoint_is_a_noop(tmp_path):
     finally:
         conn.close()
     assert json.loads(row[0])["outcome"] == "noop:no-checkpoint"
+
+
+@pytest.mark.parametrize(
+    "source,reset", [("compact", True), ("clear", True), ("resume", False), ("startup", False)]
+)
+def test_reminders_shown_again_only_after_compact_or_clear(tmp_path, source, reset):
+    """techne#1454: compact and clear empty the context, so SessionStart forgets which
+    reminders this session saw; resume and startup keep the set."""
+    from techne.core.extension_state import get_state, set_state
+
+    db, env = _home(tmp_path)
+    _seed(db)
+    key = f"reminders:surfaced:{SID}"
+    conn = connect(db)
+    try:
+        set_state(conn, key, {"ids": [1, 2]})
+    finally:
+        conn.close()
+
+    _run("techne.hooks.session_start", {"session_id": SID, "source": source}, env)
+
+    conn = connect(db)
+    try:
+        state = get_state(conn, key)
+    finally:
+        conn.close()
+    assert (state is None) is reset
