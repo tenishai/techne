@@ -5,6 +5,10 @@ All notable changes to techne are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **A fresh install builds the embedding model again (#1457).** tokenizers 1.0.0, released 2026-12-15, removed `Tokenizer.get_vocab`, which model2vec and techne's own `static_direct.py` and `query_embed.py` call, so `techne vectors backfill` failed on a new install and vector recall stayed off. The `vectors` and `rerank` extras now require `tokenizers<1`.
+
 ## [0.21.0] — 2026-12-14
 
 ### Upgrading
