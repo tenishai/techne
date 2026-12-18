@@ -3,12 +3,11 @@
 
 Extended by techne#207 to surface due reminders via hookSpecificOutput.additionalContext.
 
-Throttle: a reminder that was surfaced within the last REMINDER_THROTTLE_SECONDS
-(~3h) is skipped in subsequent tool-call invocations so the agent isn't flooded.
-Per-session guarantee: each reminder surfaces at least once per session. A
-per-session surfaced-set (extension_state key "reminders:surfaced:<session_id>")
-tracks which reminder ids this session has already seen, keeping the guarantee
-concurrency-safe across simultaneous sessions.
+Once per session (techne#1454): each due reminder is shown in full once per
+session, and again only after a compaction or clear empties the context
+(session_start resets the set). A per-session surfaced-set (extension_state key
+"reminders:surfaced:<session_id>") tracks which reminder ids this session has
+already seen, so concurrent sessions each get their own copy.
 """
 
 import json
@@ -21,13 +20,9 @@ from typing import NamedTuple
 from techne.config import Config
 from techne.core import shell_lex
 
-# Throttle window: skip a due reminder whose last_surfaced_at is within this many
-# seconds. ~3h keeps the signal fresh without repeating on every tool call. (#207)
 #: Liveness key — must match the entry in ``checks._HOOK_EXPECTATIONS``, since
 #: that is what turns a written marker into a reported verdict (techne#479).
 HOOK_NAME = "post_tool_use"
-
-REMINDER_THROTTLE_SECONDS = 3 * 60 * 60
 
 # Per-session surfaced-state keys older than this are pruned to keep extension_state
 # bounded. 7 days >> longest realistic session gap.
@@ -719,7 +714,7 @@ _REMINDER_OVERFLOW_RESERVE = 120
 def _inject_due_reminders(
     config: Config, session_id: str, budget: int | None = None
 ) -> str | None:
-    """Return an additionalContext string for any due, un-throttled reminders.
+    """Return an additionalContext string for the due reminders this session has not seen.
 
     ``budget`` (techne#1239) caps the characters returned. Reminders that fit are
     shown; the rest collapse into one "N more reminders due" line and are NOT
@@ -727,8 +722,6 @@ def _inject_due_reminders(
 
     Hot-path design (techne#207):
     - Single indexed SELECT on (status, due_at) — no heavy work.
-    - Throttle filter in Python after the fetch (avoids a subquery on last_surfaced_at,
-      keeping the WHERE clause index-only on the covering index).
     - Fail-safe: any exception returns None so the hook always exits normally.
 
     Per-session tracking (concurrency-safe, techne#207 fix):
@@ -736,14 +729,16 @@ def _inject_due_reminders(
     stored in extension_state under "reminders:surfaced:<session_id>" as
     {"ids": [<int>, ...]}.
 
-    A due reminder is surfaced when:
-      (a) its id is NOT in this session's surfaced-set (first time in this session), OR
-      (b) its last_surfaced_at is older than REMINDER_THROTTLE_SECONDS (throttle expired).
-    It is skipped when (a) its id IS in the set AND (b) the throttle window is active.
+    A due reminder is surfaced only when its id is NOT in this session's surfaced-set.
+    Until techne#1454 it also came back whenever its last_surfaced_at was 3 hours old,
+    so a session open for days carried the same reminders again and again (one
+    four-day session: 40 blocks, about 74,000 tokens, none acted on). The set is
+    cleared on compact and clear by reset_reminders_surfaced, because the earlier
+    copy is gone from the context then. last_surfaced_at is still stamped, for
+    techne_reminder_list.
 
-    This guarantees "each reminder surfaces at least once per session, then throttles"
-    and is safe under concurrent sessions because each session has independent state
-    (no global last-session-id that alternating sessions fight over).
+    Each shown batch is logged to context_injections with source "reminders", so
+    the cost shows up next to the other injection paths.
 
     Bounded growth: one extension_state row per session_id, pruned after
     _SESSION_STATE_TTL_SECONDS (7 days). Prune runs on each write so it only
@@ -771,31 +766,13 @@ def _inject_due_reminders(
 
         lines: list[str] = []
         newly_surfaced: list[int] = []
-        now_dt = datetime.now(timezone.utc)
         used = 0
         overflow = 0
 
         for reminder in due:
             rid = reminder["id"]
-            in_session = rid in surfaced_in_session
-
-            # Determine whether the throttle window is active for this reminder.
-            within_throttle = False
-            last = reminder.get("last_surfaced_at")
-            if last:
-                try:
-                    last_dt = datetime.strptime(last, "%Y-%m-%d %H:%M:%S").replace(
-                        tzinfo=timezone.utc
-                    )
-                    if (now_dt - last_dt).total_seconds() < REMINDER_THROTTLE_SECONDS:
-                        within_throttle = True
-                except ValueError:
-                    pass  # unparseable timestamp — treat as outside throttle
-
-            # Surface if: first time in this session OR throttle has expired.
-            # Skip only if already seen in this session AND still within throttle.
-            if in_session and within_throttle:
-                continue  # throttled for this session
+            if rid in surfaced_in_session:
+                continue  # already shown in this session's context (techne#1454)
 
             line = f"⏰ Reminder: {reminder['note']}"
             # Keep scanning past a line that does not fit (Prudence, #1239 round 2):
@@ -832,10 +809,42 @@ def _inject_due_reminders(
                 f"⏰ {overflow} more reminder(s) due, not shown here to keep peer "
                 "messages visible: `techne_reminder_list`"
             )
-        return "\n".join(lines) if lines else None
+        text = "\n".join(lines) if lines else None
+        if text and newly_surfaced:
+            from techne.hooks._injection_log import log_context_injection
+
+            log_context_injection(
+                config.db_path,
+                source="reminders",
+                session_id=session_id,
+                trigger=None,
+                rows=[{"id": rid} for rid in newly_surfaced],
+                injected_text=text,
+                total_hits=len(newly_surfaced) + overflow,
+            )
+        return text
     except Exception as exc:  # noqa: BLE001 — reminders must never break the hook
         print(f"techne: reminder injection failed (non-fatal): {exc}", file=sys.stderr)
         return None
+
+
+def reset_reminders_surfaced(config: Config, session_id: str | None) -> None:
+    """Forget which reminders this session has seen, so the next tool call shows
+    the due ones again. session_start calls it on compact and clear, when the
+    earlier copy has left the context (techne#1454). Best-effort: never raises."""
+    if not session_id:
+        return
+    try:
+        from techne.core.database import connect
+        from techne.core.extension_state import clear_state
+
+        conn = connect(config.db_path)
+        try:
+            clear_state(conn, f"reminders:surfaced:{session_id}")
+        finally:
+            conn.close()
+    except Exception as exc:  # noqa: BLE001 — a missed reset only means one fewer repeat
+        print(f"techne: reminder reset failed (non-fatal): {exc}", file=sys.stderr)
 
 
 def _maybe_reindex_codex(config: Config, tool_name: str, tool_input: dict) -> None:

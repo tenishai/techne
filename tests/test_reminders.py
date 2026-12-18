@@ -6,7 +6,7 @@ Covers:
 - touch_surfaced() stamps last_surfaced_at
 - dismiss() removes a reminder from list_due()
 - post_tool_use hook injects due reminders into additionalContext
-- post_tool_use hook throttles recently-surfaced reminders
+- post_tool_use hook shows each due reminder once per session (techne#1454)
 """
 
 from __future__ import annotations
@@ -308,18 +308,17 @@ class TestPostToolUseReminderInjection:
         if result is not None:
             assert "throttled note" not in result
 
-    def test_old_surface_bypasses_throttle(self, db_path: Path) -> None:
-        """A reminder last surfaced >3h ago re-surfaces even within the same session."""
-        from techne.hooks.post_tool_use import _inject_due_reminders
+    def test_old_surface_does_not_reshow_in_the_same_session(self, db_path: Path) -> None:
+        """techne#1454: a reminder this session has seen stays hidden, however long ago
+        it was shown. Before, a last_surfaced_at over 3 hours old brought it back, so a
+        session open for days carried the same reminders dozens of times."""
         from techne.core.database import connect
         from techne.core.extension_state import set_state
+        from techne.hooks.post_tool_use import _inject_due_reminders
 
         past = _iso(_utcnow() - timedelta(hours=10))
         reminder_id = add(db_path, "stale reminder", past)
-
-        # Mark last_surfaced_at as 4 hours ago (outside the 3h throttle window)
-        # WITHOUT going through _inject_due_reminders (which would update the stamp).
-        old_surface = _iso(_utcnow() - timedelta(hours=4))
+        old_surface = _iso(_utcnow() - timedelta(hours=30))
         conn = connect(db_path)
         try:
             conn.execute(
@@ -327,18 +326,54 @@ class TestPostToolUseReminderInjection:
                 (old_surface, reminder_id),
             )
             conn.commit()
-            # Pre-populate session-s3's surfaced-set so the per-session "not yet seen"
-            # bypass does NOT apply — we want to test the time-based bypass only.
             set_state(conn, "reminders:surfaced:session-s3", {"ids": [reminder_id]})
         finally:
             conn.close()
 
+        result = _inject_due_reminders(self._make_config(db_path), "session-s3")
+        assert result is None
+
+    def test_reset_shows_due_reminders_again(self, db_path: Path) -> None:
+        """reset_reminders_surfaced (called on compact and clear) makes the next call
+        show the due reminders once more, and only that session's."""
+        from techne.hooks.post_tool_use import _inject_due_reminders, reset_reminders_surfaced
+
+        add(db_path, "after compaction", _iso(_utcnow() - timedelta(minutes=5)))
         cfg = self._make_config(db_path)
-        # id IS in session state, but last_surfaced_at is outside the throttle window
-        # → the time-based condition fires, so the reminder surfaces again.
-        result = _inject_due_reminders(cfg, "session-s3")
-        assert result is not None
-        assert "stale reminder" in result
+        assert "after compaction" in (_inject_due_reminders(cfg, "s-reset") or "")
+        assert "after compaction" in (_inject_due_reminders(cfg, "s-other") or "")
+        assert _inject_due_reminders(cfg, "s-reset") is None
+
+        reset_reminders_surfaced(cfg, "s-reset")
+        assert "after compaction" in (_inject_due_reminders(cfg, "s-reset") or "")
+        assert _inject_due_reminders(cfg, "s-other") is None
+
+    def test_shown_reminders_are_logged_as_an_injection(self, db_path: Path) -> None:
+        """Each batch shown is a context_injections row with source 'reminders', the
+        ids shown and a token estimate; a call that shows nothing logs nothing."""
+        from techne.core.database import connect
+        from techne.hooks.post_tool_use import _inject_due_reminders
+
+        a = add(db_path, "first note", _iso(_utcnow() - timedelta(minutes=5)))
+        b = add(db_path, "second note", _iso(_utcnow() - timedelta(minutes=5)))
+        cfg = self._make_config(db_path)
+        assert _inject_due_reminders(cfg, "s-log") is not None
+        assert _inject_due_reminders(cfg, "s-log") is None
+
+        conn = connect(db_path)
+        try:
+            rows = conn.execute(
+                "SELECT session_id, hit_count, hit_ids, approx_tokens FROM context_injections"
+                " WHERE source = 'reminders'"
+            ).fetchall()
+        finally:
+            conn.close()
+        assert len(rows) == 1
+        session_id, hit_count, hit_ids, approx_tokens = rows[0]
+        assert session_id == "s-log"
+        assert hit_count == 2
+        assert sorted(json.loads(hit_ids)) == sorted([a, b])
+        assert approx_tokens > 0
 
     def test_new_session_surfaces_despite_recent_stamp(self, db_path: Path) -> None:
         """A session whose surfaced-set is empty always surfaces due reminders,
