@@ -180,3 +180,35 @@ def test_the_long_lived_read_connection_does_not_block_a_restore(config):
         restore_all_dbs(config, backup, pre_restore_backup=False, fence_wait_s=0.2)
     finally:
         reader.close()
+
+
+def test_ensure_db_and_its_callers_leave_nothing_open(tmp_path, monkeypatch):
+    """techne#1462: three callers dropped init_db()'s connection, and with it the
+    shared fence `techne restore` waits on. Every connection must be closed."""
+    from techne.config import Config
+    from techne.core import archivist, database
+    from techne.lifecycle import init_session_for_external_id, run_session_start
+
+    opened = []
+    real = database.connect
+
+    def tracking(*args, **kwargs):
+        conn = real(*args, **kwargs)
+        opened.append(conn)
+        return conn
+
+    monkeypatch.setattr(database, "connect", tracking)
+    cfg = Config()
+    cfg.data_dir = tmp_path
+    cfg.db_path = tmp_path / "t.db"
+    monkeypatch.setattr(archivist, "_resolve_archivist_path", lambda config: tmp_path / "a.db")
+
+    database.ensure_db(cfg.db_path)
+    run_session_start(cfg)
+    init_session_for_external_id(cfg, "task-1")
+    archivist.archivist_db(cfg)
+
+    assert len(opened) >= 4
+    for conn in opened:
+        with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+            conn.execute("SELECT 1")

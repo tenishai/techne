@@ -44,6 +44,7 @@ _LAZY: dict[str, tuple[str, str | None]] = {
     "ThreadConfig": ("techne.config", "ThreadConfig"),
     # db
     "connect": ("techne.core.database", "connect"),
+    "ensure_db": ("techne.core.database", "ensure_db"),
     "init_db": ("techne.core.database", "init_db"),
     # knowledge type vocabulary (stable contract for consumers like limenal)
     "VALID_TYPES": ("techne.core.knowledge", "VALID_TYPES"),
@@ -78,6 +79,7 @@ __all__ = [
     # core types
     "Thread",
     # db
+    "ensure_db",
     "init_db",
     "connect",
     # knowledge type vocabulary

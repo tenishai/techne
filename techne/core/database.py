@@ -1031,8 +1031,17 @@ def init_db(db_path: Path) -> sqlite3.Connection:
     Schema initialization is now idempotent and happens on every connect().
     This function is kept for backward compat and for the CLI `init` command
     which expects to return a connection.
+
+    THE CALLER MUST CLOSE IT: the connection holds the shared restore fence
+    (techne#1258) until it is closed, and `techne restore` waits for that. Use
+    `with closing(init_db(p))`, or `ensure_db(p)` when only the schema is wanted.
     """
     return connect(db_path)
+
+
+def ensure_db(db_path: Path) -> None:
+    """Create or migrate the database at ``db_path``, leaving nothing open (techne#1462)."""
+    connect(db_path).close()
 
 
 def _add_column_if_missing(conn: sqlite3.Connection, table: str, column: str, decl: str) -> None:
@@ -1597,7 +1606,7 @@ END;
         #
         # ONE SCHEMA EVERYWHERE (techne#220), so these land on techne.db as well,
         # where they are simply NULL. archivist.db IS a techne-schema db —
-        # `archivist_db()` calls `init_db` — so an archivist-only column is not
+        # `archivist_db()` calls `ensure_db` — so an archivist-only column is not
         # available even in principle without forking the shape the read edge
         # depends on.
         #
