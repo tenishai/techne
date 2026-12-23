@@ -136,16 +136,16 @@ def run_session_start(
 ) -> str:
     """Start a new session. Returns the session_id.
 
-    Idempotent w.r.t. DB initialization — calls init_db.
+    Idempotent w.r.t. DB initialization — calls ensure_db.
 
     Pass `session_id` to use a caller-supplied id (e.g., an A2A Task ID, a
     Slack thread id) instead of a generated UUID. See
     `init_session_for_external_id` for the idempotent wrapper.
     """
-    from techne.core.database import init_db
+    from techne.core.database import ensure_db
     from techne.core.state import close_abandoned_sessions, start_session
 
-    init_db(config.db_path)
+    ensure_db(config.db_path)
 
     # SELF-HEAL THE REPLAY INDEX (#516). `ended_at` has THREE writers: end_session
     # (state.py, stamps 'clean'), this sweep (stamps 'derived'), and
@@ -199,10 +199,10 @@ def init_session_for_external_id(
     Caller is responsible for namespacing the external_id to avoid collisions
     across runtimes sharing one techne DB.
     """
-    from techne.core.database import init_db
+    from techne.core.database import ensure_db
     from techne.core.state import ensure_session
 
-    init_db(config.db_path)
+    ensure_db(config.db_path)
 
     # Atomic + idempotent: ensure_session is INSERT OR IGNORE, so it can't race the
     # way the old SELECT-then-(maybe)-INSERT did — two concurrent callers both seeing

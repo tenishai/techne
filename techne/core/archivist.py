@@ -122,10 +122,10 @@ def archivist_db(config) -> Path:
 
     A full techne-schema db so federation recall (techne#222) reads it directly as
     a ``team`` connection — no bespoke schema at the read edge."""
-    from techne.core.database import init_db
+    from techne.core.database import ensure_db
 
     p = _resolve_archivist_path(config)
-    init_db(p)
+    ensure_db(p)
     return p
 
 
@@ -338,7 +338,7 @@ def ensure_registered_for(config) -> None:
     (techne#346 review).
 
     BUT PASS THE CONFIG ONLY FOR A STORE, because pinning `_HANDLER_DB` calls
-    `archivist_db(config)`, which calls `init_db` — and that CREATES THE FILE. So the
+    `archivist_db(config)`, which calls `ensure_db` — and that CREATES THE FILE. So the
     first version of this created `archivist.db` under `local` AND under an explicit
     `archivist: none`, contradicting this module's own claim that `local` means "no
     second file". No rows were written and nothing read it, so it was a stray empty

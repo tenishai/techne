@@ -331,10 +331,10 @@ def _run_phases_2_to_9(
     # ------------------------------------------------------------------
     try:
         from techne.core.database import connect as _connect
-        from techne.core.database import init_db
+        from techne.core.database import ensure_db
         from techne.core.state import start_session
 
-        init_db(config.db_path).close()
+        ensure_db(config.db_path)
 
         if cc_session_id:
             _conn = _connect(config.db_path)
