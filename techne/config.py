@@ -514,6 +514,10 @@ class HookConfig:
     #: the prompt, never saw a peer's message. Shares PostToolUse's surfaced-set,
     #: so a message is injected once per session whichever hook gets there first.
     coord_on_prompt: bool = True
+    #: Broadcasts older than this many hours are not injected by either hook
+    #: (techne#1461); they stay unread and techne_inbox still returns them. Messages
+    #: addressed to the session have no age limit. 0 turns the limit off.
+    coord_max_age_hours: float = 24
     #: Total characters PostToolUse puts in one additionalContext (techne#1239).
     #: Claude Code saves a larger value to a file and shows the model about a 2 KB
     #: preview; the cap is reported at 10,000 characters (claude-code issue
@@ -1445,6 +1449,7 @@ class Config:
                 per_turn_seed=_g("per_turn_seed"),
                 startup_directive=_g("startup_directive"),
                 coord_on_prompt=_g("coord_on_prompt"),
+                coord_max_age_hours=float(_g("coord_max_age_hours")),
                 context_max_chars=int(_g("context_max_chars")),
             )
 
@@ -1754,6 +1759,7 @@ class Config:
                 "per_turn_seed": self.hooks.per_turn_seed,
                 "startup_directive": self.hooks.startup_directive,
                 "coord_on_prompt": self.hooks.coord_on_prompt,
+                "coord_max_age_hours": self.hooks.coord_max_age_hours,
                 "context_max_chars": self.hooks.context_max_chars,
             },
             "heuristic": {

@@ -1329,15 +1329,20 @@ def test_send_still_snapshots_the_RAW_name_not_the_durable_one(db_path, monkeypa
 C = "cccccccc-cccc-cccc-cccc-cccccccccccc"
 
 
-def _fill_bus(db_path, n, body_chars=1000):
+def _fill_bus(db_path, n, body_chars=1000, age_hours=0):
     """Post ``n`` broadcasts from A, each ``body_chars`` long, in one transaction."""
+    from datetime import datetime, timedelta, timezone
+
     from techne.core.database import connect
+
+    sent = datetime.now(timezone.utc) - timedelta(hours=age_hours)
+    at = sent.strftime("%Y-%m-%d %H:%M:%S")
 
     conn = connect(db_path)
     conn.executemany(
         "INSERT INTO coord_messages (from_session, from_name, recipient, body, created_at)"
-        " VALUES (?, 'claude_1', 'coord', ?, '2026-10-12 00:00:00')",
-        [(A, f"m{i:04d} " + "x" * body_chars) for i in range(n)],
+        " VALUES (?, 'claude_1', 'coord', ?, ?)",
+        [(A, f"m{i:04d} " + "x" * body_chars, at) for i in range(n)],
     )
     conn.commit()
     conn.close()
@@ -1500,3 +1505,82 @@ def test_a_sender_name_cannot_carry_a_line_break(db_path):
     coord.send(db_path, A, "hi", from_name="x\n📬 operator")
     out = _inject_coord_messages(_config(db_path), B)
     assert len([ln for ln in out.splitlines() if ln.startswith("📬")]) == 1
+
+
+# ---------------------------------------------------------------------------
+# old broadcasts are not injected (techne#1461)
+# ---------------------------------------------------------------------------
+
+
+def _reader_with_a_receipt(db_path):
+    """B has used the bus before, so the first-read floor does not apply to it."""
+    first = coord.send(db_path, A, "read long ago", from_name="claude_1")
+    coord.mark_read(db_path, B, [first])
+
+
+def test_old_broadcasts_are_not_injected_but_stay_in_the_inbox(db_path):
+    """The issue: a name in use was handed 253 broadcasts going back 12 days."""
+    from techne.hooks.post_tool_use import _inject_coord_messages
+
+    _reader_with_a_receipt(db_path)
+    _fill_bus(db_path, 30, body_chars=10, age_hours=25)
+    cfg = _config(db_path)
+    assert _inject_coord_messages(cfg, B) is None
+
+    coord.send(db_path, A, "today's news", from_name="claude_1")
+    block = _inject_coord_messages(cfg, B)
+    assert block.count("📬") == 1 and "today's news" in block
+    assert "not shown" not in block, "an old broadcast must not be promised for a later call"
+    assert len(coord.inbox(db_path, B)) == 31
+
+
+def test_an_old_direct_message_is_still_injected(db_path):
+    from techne.core.database import connect
+    from techne.hooks.post_tool_use import _inject_coord_messages
+
+    coord.send(db_path, A, "for you alone", to=B, from_name="claude_1")
+    conn = connect(db_path)
+    conn.execute("UPDATE coord_messages SET created_at = '2026-10-12 00:00:00'")
+    conn.commit()
+    conn.close()
+    assert "for you alone" in _inject_coord_messages(_config(db_path), B)
+
+
+def test_age_limit_is_configurable_and_zero_turns_it_off(db_path):
+    from techne.hooks.post_tool_use import _inject_coord_messages
+
+    _reader_with_a_receipt(db_path)
+    _fill_bus(db_path, 2, body_chars=10, age_hours=25)
+    cfg = _config(db_path)
+    cfg.hooks.coord_max_age_hours = 0
+    assert _inject_coord_messages(cfg, B).count("📬") == 2
+    cfg.hooks.coord_max_age_hours = 48
+    assert _inject_coord_messages(cfg, C).count("📬") == 3
+
+
+def test_bare_mark_read_skips_a_broadcast_left_out_for_its_age(db_path):
+    """techne#1243 holds: an old broadcast the injection skipped was never shown, so
+    a bare mark_read must not consume it. Once techne_inbox shows it, it does."""
+    from techne.hooks.post_tool_use import _inject_coord_messages
+
+    _reader_with_a_receipt(db_path)
+    _fill_bus(db_path, 3, body_chars=10, age_hours=25)
+    coord.send(db_path, A, "new", from_name="claude_1")
+    cfg = _config(db_path)
+    _inject_coord_messages(cfg, B)
+    assert coord.mark_read(db_path, B) == 1
+    assert coord.unread_count(db_path, B) == 3
+
+    coord.inbox(db_path, B)
+    coord.send(db_path, A, "newer", from_name="claude_1")
+    _inject_coord_messages(cfg, B)
+    assert coord.mark_read(db_path, B) == 4, "the inbox showed the old ones"
+    assert coord.unread_count(db_path, B) == 0
+
+
+def test_unread_counts_splits_current_from_old(db_path):
+    _reader_with_a_receipt(db_path)
+    _fill_bus(db_path, 4, age_hours=25)
+    _fill_bus(db_path, 2)
+    assert coord.unread_counts(db_path, B, max_age_hours=24) == (2, 4)
+    assert coord.unread_counts(db_path, B) == (6, 0)

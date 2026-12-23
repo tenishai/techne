@@ -478,9 +478,15 @@ def _run_phases_2_to_9(
         from techne.core import coord
 
         live = coord.live_sessions(exclude_session=session_id)
-        unread = coord.unread_count(config.db_path, session_id) if session_id else 0
+        unread, old = (
+            coord.unread_counts(
+                config.db_path, session_id, max_age_hours=config.hooks.coord_max_age_hours
+            )
+            if session_id
+            else (0, 0)
+        )
         collisions = coord.working_tree_collisions(session_id) if session_id else []
-        if unread or live or collisions:
+        if unread or old or live or collisions:
             bits = []
             for c in collisions:
                 peer = c.get("name") or c["session_id"][:8]
@@ -490,6 +496,12 @@ def _run_phases_2_to_9(
                 )
             if unread:
                 bits.append(f"📬 {unread} unread coordination message(s) — techne_inbox to read")
+            if old:
+                bits.append(
+                    f"{old} unread broadcast(s) older than "
+                    f"{config.hooks.coord_max_age_hours:g} h, not shown automatically "
+                    "(techne_inbox lists them)"
+                )
             if live:
                 who = ", ".join(
                     f"{s.get('name') or (s['session_id'][:8])} ({s.get('status') or '?'})"

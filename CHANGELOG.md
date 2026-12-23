@@ -11,6 +11,7 @@ All notable changes to techne are documented here. Format loosely follows
 ### Changed
 
 - **A due reminder is shown once per session, not every 3 hours (#1454).** The PostToolUse hook used to show a reminder again whenever it had last been shown 3 hours earlier, so a session open for days carried the same reminders over and over: one four-day session held 40 reminder blocks, about 74,000 tokens. A reminder now appears in full once in each session, and once more after a compaction or `/clear`, when the earlier copy has left the context. Reminders that do not fit the hook's budget still come back on a later tool call. Each batch shown is now logged to `context_injections` with source `reminders`, so its cost shows up beside the other injection paths.
+- **Broadcasts older than 24 hours are no longer injected (#1461).** Read receipts belong to a session's display name, so each new session under a name was shown every broadcast its predecessors had not marked read: one was fed 253, going back 12 days, about 5 per tool call. The PostToolUse and UserPromptSubmit hooks now skip a broadcast older than `hooks.coord_max_age_hours` (24 by default, `0` for no limit). It stays unread: the session-start banner counts it on a line of its own and `techne_inbox` still returns it. Messages sent to one session have no age limit. The injected text now also asks for messages that don't concern the reader to be marked read, and the MCP instructions say to send what concerns one peer to that peer, not to `coord`.
 
 ## [0.21.0] — 2026-12-14
 
