@@ -5,7 +5,8 @@ targets a **channel** (default ``'coord'``, a broadcast everyone watches) or a
 specific ``session_id`` (direct). Delivery is push: the post_tool_use hook injects
 unread messages into the agent's context on its next tool call, user_prompt_submit
 does so at the start of each turn (techne#1328), and the session-start banner
-surfaces unread + who's live.
+surfaces unread + who's live. A broadcast older than ``hooks.coord_max_age_hours``
+is not injected, only counted in the banner (techne#1461).
 
 Identity is the **self-asserted** session_id (``CLAUDE_CODE_SESSION_ID`` or a
 caller-supplied value), consistent with the rest of techne — NO bearer token. The
@@ -27,7 +28,7 @@ import os
 import re
 import subprocess
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from techne.core.redaction import redact_credentials
@@ -74,6 +75,19 @@ INJECT_MAX_CHARS = 8000
 #: The rest waits for a later tool call or techne_inbox, which reads them whole.
 INJECT_MAX_MESSAGES = 5
 INJECT_MAX_BODY = 1500
+
+
+def _is_old_broadcast(row, session_id: str, max_age_hours: float | None) -> bool:
+    """True for a channel message older than ``max_age_hours`` (techne#1461).
+
+    Never true for a message addressed to the session itself, or when the limit
+    is None or 0 (no limit). ``created_at`` is fixed-width UTC text, so it
+    compares as text.
+    """
+    if not max_age_hours or max_age_hours < 0 or row["recipient"] == session_id:
+        return False
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=max_age_hours)
+    return row["created_at"] < cutoff.strftime("%Y-%m-%d %H:%M:%S")
 
 
 def _same_process_pids(recs: list[dict]) -> set[int]:
@@ -592,6 +606,7 @@ def inbox_page(
     exclude_ids: set[int] | frozenset[int] = frozenset(),
     max_chars: int | None = None,
     max_messages: int | None = None,
+    max_age_hours: float | None = None,
 ) -> tuple[list[dict], int]:
     """:func:`inbox`, limited, returning ``(messages, not_returned)``.
 
@@ -602,9 +617,14 @@ def inbox_page(
     ``max_messages`` stops after that many. ``not_returned`` counts the unread
     messages either limit left out.
 
+    ``max_age_hours`` leaves out broadcasts older than that (techne#1461); they
+    stay unread, are not in ``not_returned``, and :func:`inbox` still returns
+    them. Messages addressed to this session have no age limit.
+
     The seen mark is the highest id RETURNED, so a bare ``mark_read`` never
-    covers a message cut here (techne#1243). Every unread id below it was either
-    returned now or excluded as already surfaced.
+    covers a message cut here (techne#1243). An unread id below it was returned
+    now, excluded as already surfaced, or left out by age; the last kind is
+    recorded beside the mark so a bare ``mark_read`` skips it too.
     """
     from techne.core.database import connect
 
@@ -613,7 +633,14 @@ def inbox_page(
     conn = connect(db_path)
     try:
         rows = _unread_rows(conn, session_id, chans, ident)
-        candidates = [dict(r) for r in rows if r["id"] not in exclude_ids]
+        candidates, too_old = [], []
+        for r in rows:
+            if r["id"] in exclude_ids:
+                continue
+            if _is_old_broadcast(r, session_id, max_age_hours):
+                too_old.append(r["id"])
+            else:
+                candidates.append(dict(r))
         msgs = candidates if max_messages is None else candidates[:max_messages]
         if max_chars is not None:
             kept, used = [], 0
@@ -625,7 +652,7 @@ def inbox_page(
                 used += size
             msgs = kept
         if msgs:
-            _note_seen(conn, ident[1], max(m["id"] for m in msgs))
+            _note_seen(conn, ident[1], max(m["id"] for m in msgs), too_old)
         if mark_read and msgs:
             now = _now_iso()
             key = ident[1]
@@ -641,14 +668,31 @@ def inbox_page(
 
 
 def unread_count(db_path: Path, session_id: str, *, channels: list[str] | None = None) -> int:
-    """How many unread messages ``session_id`` has. Cheap — for the banner/hook."""
+    """How many unread messages ``session_id`` has, whatever their age."""
+    return sum(unread_counts(db_path, session_id, channels=channels))
+
+
+def unread_counts(
+    db_path: Path,
+    session_id: str,
+    *,
+    channels: list[str] | None = None,
+    max_age_hours: float | None = None,
+) -> tuple[int, int]:
+    """``(current, old)`` unread counts, for the session-start banner.
+
+    ``old`` counts the broadcasts past ``max_age_hours``, which the hooks do not
+    inject (techne#1461).
+    """
     from techne.core.database import connect
 
     chans = _channels_for(session_id, channels)
     ident = _identity(session_id)
     conn = connect(db_path)
     try:
-        return len(_unread_rows(conn, session_id, chans, ident, persist_floor=False))
+        rows = _unread_rows(conn, session_id, chans, ident, persist_floor=False)
+        old = sum(_is_old_broadcast(r, session_id, max_age_hours) for r in rows)
+        return len(rows) - old, old
     finally:
         conn.close()
 
@@ -657,26 +701,36 @@ def _seen_key(reader: str) -> str:
     return f"coord:seen:{reader}"
 
 
-def _seen_max(conn, reader: str) -> int | None:
-    """Highest message id ``reader`` has been shown, or None if never shown any."""
+def _seen(conn, reader: str) -> tuple[int | None, set[int]]:
+    """``(highest id shown, ids below it that were NOT shown)`` for ``reader``.
+
+    The first is None if it was never shown any. The second holds the broadcasts
+    an injection left out for their age (techne#1461).
+    """
     from techne.core.extension_state import get_state
 
     st = get_state(conn, _seen_key(reader)) or {}
     v = st.get("max_id")
-    return v if isinstance(v, int) else None
+    return (v if isinstance(v, int) else None), set(st.get("skipped") or [])
 
 
-def _note_seen(conn, reader: str, max_id: int) -> None:
+def _note_seen(conn, reader: str, max_id: int, too_old: list[int]) -> None:
     """Raise ``reader``'s seen high-water mark to ``max_id``. Caller commits.
 
-    Ids are monotonic and ``inbox()`` returns every unread message at once, so a
-    single high-water mark is exact: an unread id below it was in some earlier
-    result this reader received."""
+    Ids are monotonic, so an unread id at or below the mark was in some earlier
+    result this reader received, unless it is in ``skipped``: ``too_old`` minus
+    what an earlier result did show. A result with no age limit passes an empty
+    ``too_old`` and so clears it."""
     from techne.core.extension_state import set_state
 
-    cur = _seen_max(conn, reader)
-    if cur is None or max_id > cur:
-        set_state(conn, _seen_key(reader), {"max_id": max_id}, commit=False)
+    cur, was_skipped = _seen(conn, reader)
+    skipped = {i for i in too_old if cur is None or i > cur or i in was_skipped}
+    new_max = max_id if cur is None else max(cur, max_id)
+    if new_max != cur or skipped != was_skipped:
+        state: dict = {"max_id": new_max}
+        if skipped:
+            state["skipped"] = sorted(skipped)
+        set_state(conn, _seen_key(reader), state, commit=False)
 
 
 def mark_read(
@@ -703,10 +757,14 @@ def mark_read(
     try:
         chans = _channels_for(session_id, channels)
         if message_ids is None:
-            seen = _seen_max(conn, ident[1])
+            seen, skipped = _seen(conn, ident[1])
             if seen is None:
                 return 0
-            ids = [r["id"] for r in _unread_rows(conn, session_id, chans, ident) if r["id"] <= seen]
+            ids = [
+                r["id"]
+                for r in _unread_rows(conn, session_id, chans, ident)
+                if r["id"] <= seen and r["id"] not in skipped
+            ]
         else:
             # The first receipt ends "no receipts", so fix the floor before
             # writing one (techne#1274); a later read keeps it.
