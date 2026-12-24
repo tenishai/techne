@@ -166,7 +166,7 @@ techne is delivered as an **MCP server**, so its tools (`store`, `recall`, `sear
 
 ## Install map (footprint follows function)
 
-| You want… | Install | Adds |
+| You want… | Package and extra (the install command is below) | Adds |
 |---|---|---|
 | Just agent memory (capture, FTS recall, threads, knowledge) | `techne` | core (lightweight) |
 | Semantic recall | `tenish-techne[vectors]` | `fastembed` (Python <3.14) or `model2vec` (3.14+), plus `sqlite-vec` |

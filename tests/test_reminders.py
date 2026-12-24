@@ -279,7 +279,7 @@ class TestPostToolUseReminderInjection:
         cfg.db_path = db_path
         return cfg
 
-    def test_due_unthrottled_reminder_appears_in_context(self, db_path: Path) -> None:
+    def test_a_due_reminder_appears_in_context(self, db_path: Path) -> None:
         """A due reminder with no prior surface appears in additionalContext."""
         from techne.hooks.post_tool_use import _inject_due_reminders
 
