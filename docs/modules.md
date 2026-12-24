@@ -118,7 +118,7 @@ Point it at a repo (`techne codex index`) and it extracts a **symbol + call/impo
 > **When to reach for it (and when not):** see [`codex-usage.md`](./codex-usage.md) — Codex is a *relationship-mapping engine* (code is adapter #1), best for graphs too big to eyeball or needing transitive queries; for ad-hoc "where is X" and small graphs, grep/memory win. What decides whether such a graph lives or rots isn't persistence — it's having an automatic, high-value consumer.
 
 ```bash
-pipx install --force "tenish-techne[codex]"
+pipx install --force "tenish-techne[recommended,codex]"
 techne codex index .
 ```
 

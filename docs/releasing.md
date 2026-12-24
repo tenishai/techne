@@ -1,6 +1,6 @@
 # Releasing
 
-Cutting a techne release is eight steps, and no two of the last four releases dropped the
+Cutting a techne release is ten steps, and no two of the last four releases dropped the
 same one. This file is the checklist, kept here because the failures were not knowledge
 failures — the person cutting each release knew the step existed and did not run it.
 
