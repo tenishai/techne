@@ -43,7 +43,7 @@ Two retrieval shapes:
 **Why it's different:** git-anchored memories carry a **freshness grade** — a fact tied to a file that has since changed/moved/been deleted is flagged `modified/moved/deleted/unknown` (and `diverged` when the file is intact but the commit it was pinned at left HEAD's history), so the agent spends verification effort only where the ground actually shifted. Memories whose basis was superseded are surfaced as **uncertain** and down-ranked instead of asserted as fact.
 
 ```bash
-pipx install --force "tenish-techne[vectors]"   # semantic recall (FTS works without it)
+pipx install --force "tenish-techne[recommended]"   # semantic recall (FTS works without it)
 techne init                              # downloads the model once and embeds what is stored
 ```
 
@@ -72,7 +72,7 @@ The part most memory systems skip. techne keeps memory *honest and lean* through
 **Why it's different:** memory that *curates itself using the model already running*, and proposes rather than overwrites. For headless/background runs with no agent in the loop, an optional **operator-model** path (`techne[llm]`) can drive the same passes autonomously — but it's strictly opt-in; the default is the agent's own model.
 
 ```bash
-pipx install --force "tenish-techne[llm]"   # OPTIONAL: autonomous/headless model passes
+pipx install --force "tenish-techne[recommended,llm]"   # OPTIONAL: autonomous/headless model passes
 ```
 
 ---
@@ -151,7 +151,7 @@ Because domains live in separate files, cross-db invariants are maintained by re
 `audit_install` fails open: with no `pip-audit` on the path it warns and allows.
 
 ```bash
-pipx install --force "tenish-techne[security]"   # adds pip-audit, used only by the shell_guard helper (techne does not call it)
+pipx install --force "tenish-techne[recommended]"   # includes pip-audit, used only by the shell_guard helper (techne does not call it)
 ```
 
 ---
@@ -175,7 +175,7 @@ techne is delivered as an **MCP server**, so its tools (`store`, `recall`, `sear
 | `pip-audit` for the `shell_guard` helper (not called by techne) | `tenish-techne[security]` | `pip-audit` |
 | Continuous filesystem ingest | `tenish-techne[watch]` | `watchdog` |
 
-Install any row from PyPI: `pipx install "tenish-techne[<extras>]"` (or from git: `pipx install "tenish-techne[<extras>] @ git+https://github.com/tenishai/techne.git@<tag>"`). **The PyPI package named
+Install any row from PyPI, naming every extra you want in one command, because `--force` replaces what was there: `pipx install --force "tenish-techne[recommended,<extras>]"` (or from git: `pipx install --force "tenish-techne[recommended,<extras>] @ git+https://github.com/tenishai/techne.git@<tag>"`). **The PyPI package named
 `techne` is a different project** — `pip install techne` does not install this one.
 
 *The memory-hygiene passes (reflect/consolidate/dream/evidence/claims) need **no** extra — they run on the agent's own model.*
