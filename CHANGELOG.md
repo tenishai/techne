@@ -8,8 +8,8 @@ All notable changes to techne are documented here. Format loosely follows
 ### Upgrading
 
 - **No schema migration and no config change is required.** Restart your Claude Code sessions afterwards, so they load the new hooks and MCP server.
-- **On Python 3.14, or with `search.embedding_backend: model2vec` or the `rerank` extra, reinstall with `pipx install --force "tenish-techne[recommended]"`** (name the extras you use), then run `techne init`. If you installed 0.21.0 after 2026-12-15, semantic search was off; init now downloads the model and embeds what is stored (#1457).
-- **Two things are shown less often.** A due reminder appears once per session, not every 3 hours. A broadcast from another session older than 24 hours is no longer put in front of the agent; it stays in `techne_inbox`, and `hooks.coord_max_age_hours` changes the limit (`0` for none).
+- **If you use Python 3.14 or the `rerank` extra, and installed techne after 2026-12-15, reinstall it:** `pipx install --force "tenish-techne[recommended]"`, naming every extra you use. On 3.14, semantic search was off. After the reinstall, run `techne vectors backfill` to download the model and embed what is stored (#1457).
+- **Two things are shown less often.** A due reminder appears once per session (and again after a compaction or `/clear`), not every 3 hours. A broadcast from another session older than 24 hours is no longer put in front of the agent; it stays in `techne_inbox`, and `hooks.coord_max_age_hours` changes the limit (`0` for none).
 - **Links to a README section need a new page:** `docs/install.md`, `docs/configuration.md` or `docs/reference.md`.
 
 ### Documentation
@@ -18,7 +18,7 @@ All notable changes to techne are documented here. Format loosely follows
 
 ### Fixed
 
-- **A fresh install on Python 3.14 builds the embedding model again (#1457).** tokenizers 1.0.0, released 2026-12-15, removed `Tokenizer.get_vocab`, which model2vec and techne's own `static_direct.py` and `query_embed.py` call. model2vec is the default backend on Python 3.14, so there `techne vectors backfill` failed on a new install and vector recall stayed off. The default backend on older Pythons, fastembed, already kept tokenizers below 1.0. The `vectors` and `rerank` extras now require `tokenizers<1`.
+- **A fresh install on Python 3.14 builds the embedding model again (#1457).** tokenizers 1.0.0, released 2026-12-15, removed `Tokenizer.get_vocab`, which model2vec and techne's own `static_direct.py` and `query_embed.py` call. model2vec is the default backend on Python 3.14, so there `techne vectors backfill` failed on a new install and vector recall stayed off. The `rerank` extra broke on any Python, because 1.0.0 also removed `enable_truncation`. The default backend on older Pythons, fastembed, already kept tokenizers below 1.0. The `vectors` and `rerank` extras now require `tokenizers<1`.
 - **Starting a session no longer leaves a database connection open (#1462).** `init_db()` returns a connection that holds the restore fence until it is closed, and three callers in techne dropped it: `run_session_start`, `init_session_for_external_id` and `archivist_db`. In a long-lived process that could make `techne restore` wait 30 seconds and refuse. They now call the new `techne.ensure_db(path)`, which creates or migrates the schema and leaves nothing open. `init_db()` still returns a connection; if you call it only for the schema, close the result or use `ensure_db`.
 
 ### Changed

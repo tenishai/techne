@@ -100,8 +100,8 @@ def list_due(db_path: Path, now: str) -> list[dict]:
 def touch_surfaced(db_path: Path, reminder_id: int) -> None:
     """Stamp last_surfaced_at = now() for the given reminder.
 
-    Called by the post_tool_use hook each time a reminder is injected so the
-    ~3h repeat-throttle knows when it was last shown. (techne#207)
+    Called by the post_tool_use hook each time a reminder is injected so
+    techne_reminder_list can say when it was last shown. (techne#207)
     """
     touch_surfaced_many(db_path, [reminder_id])
 
