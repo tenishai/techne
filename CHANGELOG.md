@@ -5,6 +5,8 @@ All notable changes to techne are documented here. Format loosely follows
 
 ## [Unreleased]
 
+## [0.22.0] — 2026-12-24
+
 ### Upgrading
 
 - **No schema migration and no config change is required.** Restart your Claude Code sessions afterwards, so they load the new hooks and MCP server.
