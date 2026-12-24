@@ -76,7 +76,7 @@ point: the hook passes `--no-download`, which reaches `backfill_vectors`'
 session start on a Hub fetch.
 
 THE DEFAULT IS STILL PERMISSIVE, and must stay that way: the bare CLI is
-README's documented cold-cache recovery, so guarding it too would leave nothing
+docs/install.md's documented cold-cache recovery, so guarding it too would leave nothing
 able to fetch the weights — techne#496's never-green shape from the other side.
 Both directions are pinned by test in tests/test_cold_cache_no_hang.py; read the
 two as a pair, since each looks wrong alone.
@@ -93,7 +93,7 @@ THE OPT-IN SURFACE THIS PARAGRAPH USED TO ASK FOR NOW EXISTS — scope it
 carefully, it is `backfill_vectors` ONLY (PR #705 review r1). The obstacle was
 real: operator shell and hook chain invoked the identical string `techne vectors
 backfill`, landing on the same `cli.py` command, so in-process there was NO
-signal to branch on. Flipping the default instead would break README.md's
+signal to branch on. Flipping the default instead would break docs/install.md's
 documented cold-cache recovery, which REQUIRES the download — rebuilding the
 never-green #496 defect from the other side.
 

@@ -1576,7 +1576,7 @@ def test_both_search_sites_share_one_ceiling():
     `_fts_match_rows` and `search_vec`. The end-to-end test above
     exercises whichever channel the fixture happens to hit; this one asserts the two
     sites agree, so raising one without the other cannot pass unnoticed — which is
-    the failure mode that leaves `config.py`'s comment and the README quietly wrong.
+    the failure mode that leaves `config.py`'s comment and docs/configuration.md quietly wrong.
 
     Source-level on purpose — but NOT because the deps are missing: `sqlite_vec`
     imports and loads here (vec_version reports v0.1.9) and `model2vec` imports. The
@@ -1727,7 +1727,7 @@ def test_search_itself_truncates_knowledge_rows(home):
 
     This calls `search()` directly, so the only thing that can satisfy it is
     `search()`'s own behaviour on the channel it reaches. Together with the source
-    pin it makes the constant in `config.py`, the README line and the CHANGELOG line
+    pin it makes the constant in `config.py`, the docs/configuration.md line and the CHANGELOG line
     falsifiable — every one of them is keyed to a number that, until this pair
     existed, no test observed at its source at all.
     """
@@ -1752,8 +1752,8 @@ def test_no_carrier_still_documents_the_removed_ceiling():
     """techne#842 — the prose was the part that drifted, and nothing watched it.
 
     Three files documented the 500 ceiling as current behaviour and none was in
-    the fix's diff: `config.py`'s docstring on the knob, the README's config
-    block, and CHANGELOG's `[Unreleased]`. The README even cited #842 as the
+    the fix's diff: `config.py`'s docstring on the knob, docs/configuration.md's config
+    block, and CHANGELOG's `[Unreleased]`. That block even cited #842 as the
     REASON for the clamp that #842 removes — a citation that had inverted.
 
     The two tests above advertise themselves as making those three files

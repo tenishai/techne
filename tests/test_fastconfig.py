@@ -447,7 +447,7 @@ def test_per_turn_recall_chars_survives_a_load_save_round_trip(tmp_path, monkeyp
     (`per_turn_recall`, `_limit`, `_log`, both floors) but not `_chars`, which was
     read on the way in and dropped on the way out. `techne init` is a load→save
     round-trip and `save()` is a whole-file atomic overwrite, so an operator who
-    set the cap and then ran the command README tells them to run after editing
+    set the cap and then ran the command docs/configuration.md tells them to run after editing
     that very block lost the key.
 
     Silent in BOTH directions: lower it to save tokens and you silently pay for

@@ -74,7 +74,7 @@ def test_backfill_may_still_download(monkeypatch, tmp_path):
     silently, and the benign refactor `_get_embedding_model(None)` false-alarmed.
     A source-text assertion pins the spelling, not the behaviour.
 
-    Why it must stay permissive: README documents `techne vectors backfill` as
+    Why it must stay permissive: docs/install.md documents `techne vectors backfill` as
     the cold-cache recovery, and after #708 this is the ONLY call in the package
     that may download. Guard it too and a fresh install can never acquire its
     weights — techne#496's never-green shape from the other side.

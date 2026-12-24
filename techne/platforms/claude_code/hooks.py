@@ -677,7 +677,7 @@ def _backfill_command() -> str:
 
     `--no-download` keeps a cold model cache from blocking session start on a
     Hugging Face fetch. See `backfill_vectors`: the bare CLI still downloads, so
-    README's cold-cache recovery is unaffected.
+    docs/install.md's cold-cache recovery is unaffected.
     """
     return f"{_hook_command('techne.cli')} vectors backfill --no-download >/dev/null"
 
@@ -878,7 +878,7 @@ def register_hooks(config: Config, *, allow_worktree: bool = False):
     # COLD CACHE: CLOSED, not merely bounded. This chain cannot reach the
     # network — `_backfill_command()` passes `--no-download`, so an uncached
     # model raises in ~0.2s and the backfill degrades to "swept, embedded
-    # nothing". The bare CLI keeps allow_download=True, which is what README's
+    # nothing". The bare CLI keeps allow_download=True, which is what docs/install.md's
     # cold-cache recovery needs; see core/embeddings.py for why the two
     # directions are both correct. An install with no embedding backend at all
     # returns earlier still.

@@ -2835,7 +2835,7 @@ def backfill_vectors(
     on and the permissive default was the only option. The hook now passes
     `--no-download`, which lands here: a cold model cache degrades to "swept,
     embedded nothing" in ~0.2s instead of blocking session start on a Hub fetch.
-    The bare CLI keeps the permissive default, so README's cold-cache recovery
+    The bare CLI keeps the permissive default, so docs/install.md's cold-cache recovery
     still downloads.
 
     `orphans_swept` is present ONLY when the sweep actually ran (#408). Its

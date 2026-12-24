@@ -245,7 +245,7 @@ techne serve                               # run as a stdio MCP server (non-Clau
 techne guide [NAME]                        # print a bundled guide, or list them (no checkout needed)
 techne bindings [--json]                   # what each of the four domains resolved to
 
-# Bundled skills and subagents (see "Bundled procedures" above)
+# Bundled skills and subagents (see "Bundled procedures" in install.md)
 techne skills install [--force]            # /self-care, /techne-promote + the research stubs
 techne skills status                       # current / outdated / user-modified / absent
 techne skills remove                       # remove only the copies techne wrote and still owns

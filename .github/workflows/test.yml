@@ -756,7 +756,7 @@ jobs:
   #
   # scripts/acceptance.sh does the rest: builds the wheel with `uv build`,
   # installs it into a FRESH venv twice (core, then `[recommended]` — the extra
-  # the README's blessed pipx install line uses), `cd`s into a fresh temp dir so
+  # docs/install.md's blessed pipx install line uses), `cd`s into a fresh temp dir so
   # the checkout can never shadow the installed package on `sys.path`, and then
   # runs `techne --version` against pyproject's version, every entry point the
   # `techne` distribution declares (tests/test_entry_points.py, which also runs
@@ -793,7 +793,7 @@ jobs:
         run: bash scripts/acceptance.sh
 
   # (#1319) PROVE THE INSTALL, NOT JUST THE WHEEL. `acceptance` builds the wheel
-  # with uv; this follows the README as a user does (clone + pip -e, and pipx
+  # with uv; this follows docs/install.md as a user does (clone + pip -e, and pipx
   # [recommended]), runs `techne init`, then the hooks, the MCP server, a store
   # and a recall, in a fresh $HOME with uv off PATH. It uses the runner's own
   # python3 (setup-python, 3.12) and installs no uv, so the script's PATH cleaning
@@ -814,7 +814,7 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: README install paths, end to end (source + pipx)
+      - name: Documented install paths, end to end (source + pipx)
         working-directory: techne
         run: bash scripts/install-e2e.sh
 

@@ -205,7 +205,7 @@ The index must be named (`tenish=`): uv reads `UV_INDEX_TENISH_USERNAME` and
 the credentials are missing, not the wheel. Any other resolution failure means step 8 was
 skipped or failed, which is what happened to v0.20.0.
 
-**Then install the tag as a user would** (techne#1319): both README paths, from the tag
+**Then install the tag as a user would** (techne#1319): both paths in docs/install.md, from the tag
 over https, through `techne init`, the hooks, MCP and a store and recall:
 
 ```sh
