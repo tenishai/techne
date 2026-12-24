@@ -393,7 +393,7 @@ class TestPreflightGuard:
         PR is what wires the chain for every install, so it is also what makes
         the download non-explicit — `--no-download` is the opt-in surface
         core/embeddings.py asks for. The bare CLI keeps the permissive default,
-        so README's cold-cache recovery still works.
+        so docs/install.md's cold-cache recovery still works.
         """
         claude_code.register_hooks(cfg)
         assert "vectors backfill --no-download" in self._session_start_cmd()

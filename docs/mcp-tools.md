@@ -17,7 +17,7 @@ models or platforms without `tool_reference` support. Other MCP
 clients may not defer at all. `test_tool_schema_payload_stays_under_the_tripwire` flags
 growth of the total schema size (techne#808).
 
-For the CLI equivalents see the [README](https://github.com/tenishai/techne/blob/main/README.md); for what is switched on
+For the CLI equivalents see the [reference](https://github.com/tenishai/techne/blob/main/docs/reference.md); for what is switched on
 **on your machine**, call `techne_capabilities` or run `techne capabilities`.
 
 

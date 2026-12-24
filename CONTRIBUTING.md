@@ -20,7 +20,7 @@ locally only when CI can't, for example when you are changing CI itself.
 CI's `acceptance` job also builds the wheel and tests the
 installed copy, which catches a module or package-data file missing from the package;
 run `bash scripts/acceptance.sh` locally when you add either.
-CI's `install-e2e` job follows the README's source and pipx installs from a fresh
+CI's `install-e2e` job follows docs/install.md's source and pipx installs from a fresh
 `$HOME` and checks init, the hooks, MCP, store and recall, doctor and the vector
 backfill. If you change the install path, `init` or doctor, run
 `scripts/install-e2e.sh --path source` locally; the pipx path takes about 11 minutes.

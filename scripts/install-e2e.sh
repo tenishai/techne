@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# End-to-end test of the README install paths, run as a user runs them
-# (techne#1319): the README's commands, `techne init`, then hooks, the MCP
+# End-to-end test of the install paths in docs/install.md, run as a user runs them
+# (techne#1319): that page's commands, `techne init`, then hooks, the MCP
 # server, a store and a recall. Fresh $HOME per path; uv removed from PATH.
 #
 #   scripts/install-e2e.sh                 # both paths, this checkout's HEAD
@@ -37,7 +37,7 @@ done
 step() { printf '\n\033[1m── %s\033[0m\n' "$*"; }
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
-# techne's permission checks behave differently for root, and no README reader
+# techne's permission checks behave differently for root, and no reader of it
 # installs as root. Refuse rather than test something nobody runs.
 [ "$(id -u)" -ne 0 ] || fail "run as a non-root user (root bypasses the permission checks a user hits)"
 
@@ -45,7 +45,7 @@ WORKDIR="$(mktemp -d)"
 trap 'rm -rf "$WORKDIR"' EXIT
 
 # A PATH without uv: drop every entry that holds a uv binary. The CI runner and
-# the build image both have one; a user following the README may not.
+# the build image both have one; a user following docs/install.md may not.
 clean_path=""
 IFS=: read -ra entries <<<"$PATH"
 for d in "${entries[@]}"; do
@@ -53,7 +53,7 @@ for d in "${entries[@]}"; do
 done
 export PATH="$clean_path"
 ! command -v uv >/dev/null || fail "uv still on PATH after cleaning: $(command -v uv)"
-command -v git >/dev/null || fail "git not on PATH after removing uv's directories (the README requires git)"
+command -v git >/dev/null || fail "git not on PATH after removing uv's directories (docs/install.md requires git)"
 command -v python3 >/dev/null || fail "python3 not on PATH after removing uv's directories"
 
 # --- where the install comes from ------------------------------------------
@@ -234,9 +234,9 @@ run_pipx() {
     cd "$HOME"
     local pipx=pipx
     if ! command -v pipx >/dev/null; then
-      # The README says `apt install pipx` / `brew install pipx`. CI can't use the
+      # docs/install.md says `apt install pipx` / `brew install pipx`. CI can't use the
       # package manager, so pipx comes from its own venv instead; the install it
-      # then performs is the README's.
+      # then performs is that page's.
       python3 -m venv "$WORKDIR/pipx-venv"
       "$WORKDIR/pipx-venv/bin/pip" install -q pipx
       pipx="$WORKDIR/pipx-venv/bin/pipx"

@@ -2,7 +2,7 @@
 
 > **Design record, July 2026.** It describes the maintainer's own multi-agent deployment
 > as it stood then, including an orchestrator and an MCP gateway that are separate projects,
-> not part of techne. For current behaviour see the README and `docs/arch/`.
+> not part of techne. For current behaviour see `docs/reference.md` and `docs/arch/`.
 
 **Status:** design synthesis. Captures the decisions from the 2026-07-04/05 design
 sessions (the maintainer and a paired agent session). Mixes **[BUILT]**, **[EXISTS]**,

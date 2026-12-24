@@ -260,7 +260,7 @@ def _pin_install_context(request, monkeypatch):
 
     The embedding-extra hint follows the install kind, and the suite's own install
     is the host's: editable on a developer checkout, a uv venv in CI. The baseline
-    is the pipx install the README documents, which every hint test written before
+    is the pipx install docs/install.md documents, which every hint test written before
     #1124 assumed. ``tests/test_install_command.py`` covers each kind.
 
     Tests marked ``real_install_context`` (techne#1128) run the real

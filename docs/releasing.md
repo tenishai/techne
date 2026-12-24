@@ -65,8 +65,8 @@ step 2 is the one step here that fails loudly. It exists because the *next* step
   before you cut.
 
 **3. Bump the version and the pinned refs.** `pyproject.toml`, then grep the tree for the
-previous `@vX.Y.Z` — README, ARCHITECTURE.md and docs/modules.md carry install lines
-pinned to a tag, and a stale one sends new users to the previous release.
+previous `@vX.Y.Z`, `==X.Y.Z` and `:vX.Y.Z`. docs/install.md and ARCHITECTURE.md carry install
+lines pinned to a release, and a stale one sends new users to the previous release.
 
 **4. Green the gates.** Full suite and `scripts/check_arch_cards.py`. An out-of-sync
 architecture-card anchor is a hard CI failure. Run `ruff check` on changed files too, but
@@ -205,7 +205,7 @@ The index must be named (`tenish=`): uv reads `UV_INDEX_TENISH_USERNAME` and
 the credentials are missing, not the wheel. Any other resolution failure means step 8 was
 skipped or failed, which is what happened to v0.20.0.
 
-**Then install the tag as a user would** (techne#1319): both README paths, from the tag
+**Then install the tag as a user would** (techne#1319): both paths in docs/install.md, from the tag
 over https, through `techne init`, the hooks, MCP and a store and recall:
 
 ```sh

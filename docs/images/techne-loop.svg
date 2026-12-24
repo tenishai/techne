@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 270" font-family="system-ui, sans-serif" fill="#0f172a" role="img" aria-label="techne's loop: record, distill, recall">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#334155"/></marker></defs>
+<rect width="860" height="270" fill="#f8fafc"/>
+<rect x="30" y="60" width="230" height="120" rx="12" fill="#dbeafe" stroke="#334155" stroke-width="1.5"/><text x="145" y="98" text-anchor="middle" font-size="18" font-weight="600">Record</text><text x="145" y="128" text-anchor="middle" font-size="14">Hooks note what the</text><text x="145" y="150" text-anchor="middle" font-size="14">agent does as it works</text>
+<rect x="315" y="60" width="230" height="120" rx="12" fill="#dcfce7" stroke="#334155" stroke-width="1.5"/><text x="430" y="98" text-anchor="middle" font-size="18" font-weight="600">Distill</text><text x="430" y="128" text-anchor="middle" font-size="14">The agent's own model turns</text><text x="430" y="150" text-anchor="middle" font-size="14">it into lasting knowledge</text>
+<rect x="600" y="60" width="230" height="120" rx="12" fill="#fef3c7" stroke="#334155" stroke-width="1.5"/><text x="715" y="98" text-anchor="middle" font-size="18" font-weight="600">Recall</text><text x="715" y="128" text-anchor="middle" font-size="14">The next session gets back</text><text x="715" y="150" text-anchor="middle" font-size="14">the parts that matter</text>
+<g stroke="#334155" stroke-width="2" fill="none"><path d="M262 120H311" marker-end="url(#a)"/><path d="M547 120H596" marker-end="url(#a)"/><path d="M715 182V225H145V186" marker-end="url(#a)"/></g>
+<rect x="330" y="211" width="200" height="28" fill="#f8fafc"/><text x="430" y="230" text-anchor="middle" font-size="14">one file: techne.db</text>
+</svg>

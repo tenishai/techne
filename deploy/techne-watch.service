@@ -39,7 +39,7 @@ WorkingDirectory=/PATH/TO/CORPUS
 
 # techne state directory.  Defaults to ~/.techne when unset.
 # Override here if you run multiple independent techne instances on the same
-# OS user (see TECHNE_HOME in the README).
+# OS user (see TECHNE_HOME in docs/configuration.md).
 Environment=TECHNE_HOME=%h/.techne
 
 # ---------------------------------------------------------------------------

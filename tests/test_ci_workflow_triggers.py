@@ -97,7 +97,7 @@ def test_the_go_public_runbook_exists_and_the_workflow_points_at_it():
     # its paths or its runner names. Anything that names infrastructure belongs in the
     # private copy, and this assertion is what stops it coming back.
     # Host names are checked tree-wide (INFRA_LEAKS below). These two stay
-    # runbook-only: "ssh " is ordinary prose elsewhere (README's install notes).
+    # runbook-only: "ssh " is ordinary prose elsewhere (docs/install.md's notes).
     for leak in ("ssh ", "gha-runner"):
         assert leak not in text.lower(), (
             f"{leak!r} is back in docs/go-public-runbook.md. This file is public "

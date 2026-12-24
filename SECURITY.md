@@ -58,7 +58,7 @@ techne is a local memory store and MCP server for AI agents. In scope:
   (`env -u`, or a different `TECHNE_HOME`), and with no operator layer
   `config.yaml` keeps full authority. An agent redirecting its own egress in
   those setups is documented behaviour, not a vulnerability (see "Operator-owned
-  config" in the README);
+  config" in docs/configuration.md);
 - the hooks and the MCP server: anything a tool result, transcript, or
   repository file can use to run code or change techne's configuration;
 - the shell guard (`techne.security.shell_guard`), a library for callers that
