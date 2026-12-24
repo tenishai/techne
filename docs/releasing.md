@@ -65,7 +65,7 @@ step 2 is the one step here that fails loudly. It exists because the *next* step
   before you cut.
 
 **3. Bump the version and the pinned refs.** `pyproject.toml`, then grep the tree for the
-previous `@vX.Y.Z` — README, ARCHITECTURE.md and docs/modules.md carry install lines
+previous `@vX.Y.Z`, `==X.Y.Z` and `:vX.Y.Z` — docs/install.md, ARCHITECTURE.md and docs/modules.md carry install lines
 pinned to a tag, and a stale one sends new users to the previous release.
 
 **4. Green the gates.** Full suite and `scripts/check_arch_cards.py`. An out-of-sync

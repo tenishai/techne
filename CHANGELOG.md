@@ -5,6 +5,10 @@ All notable changes to techne are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Documentation
+
+- **The README is one page now.** Its detail moved word for word to `docs/install.md`, `docs/configuration.md` and `docs/reference.md`. Links to a README section need the new page. The reference also covers `techne.ensure_db`.
+
 ### Fixed
 
 - **A fresh install builds the embedding model again (#1457).** tokenizers 1.0.0, released 2026-12-15, removed `Tokenizer.get_vocab`, which model2vec and techne's own `static_direct.py` and `query_embed.py` call, so `techne vectors backfill` failed on a new install and vector recall stayed off. The `vectors` and `rerank` extras now require `tokenizers<1`.

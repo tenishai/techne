@@ -701,7 +701,7 @@ def _backfill_command() -> str:
 #
 # IT IS ALSO A CEILING OVER `hooks.timeout_s`, and the relationship is written
 # down nowhere else. That knob is operator-facing, unclamped, documented at
-# README.md:552 (default 5.0, read at config.py:883, applied at
+# docs/configuration.md (default 5.0, read at config.py:883, applied at
 # session_start.py:202) and bounds session_start's own blocking work. At
 # defaults there is 24x headroom, but an operator who raised it past ~115 would
 # have the harness cancel the WHOLE chain — guard and banner included — and

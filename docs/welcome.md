@@ -1,6 +1,6 @@
 # Welcome to your new memory
 
-*A first-timer's guide to techne — read this before the [README](https://github.com/tenishai/techne/blob/main/README.md).*
+*A first-timer's guide to techne — read this before the [reference](https://github.com/tenishai/techne/blob/main/docs/reference.md).*
 
 You just installed a memory. Not a database you have to babysit, not a note-taking
 app you have to remember to open — a memory that fills itself in while your agent
@@ -8,7 +8,7 @@ works, queues its own tidying for idle time, and hands the important parts back 
 time they're needed. This guide is the tour: what you actually got, the good bits
 you'd never find on your own, the defaults, and what's worth turning on next.
 
-The [README](https://github.com/tenishai/techne/blob/main/README.md) is the reference manual — the reference for the common commands and config keys.
+The [reference](https://github.com/tenishai/techne/blob/main/docs/reference.md) is the manual — the reference for the common commands and config keys.
 This is the brochure. Start here.
 
 ---
@@ -362,7 +362,7 @@ was the whole point.
 
 ## Where to go next
 
-- **[README](https://github.com/tenishai/techne/blob/main/README.md)** — the full reference: every CLI command, config key, and
+- **[Reference](https://github.com/tenishai/techne/blob/main/docs/reference.md)** and **[configuration](https://github.com/tenishai/techne/blob/main/docs/configuration.md)** — the full reference: every CLI command, config key, and
   the library API for embedding techne in a non-Claude-Code runtime.
 - **[Operator guide](./operator-guide.md)** — the recommended hook configuration
   (what's on by default, what it costs, how to turn it off) plus the recall rule's

@@ -1,7 +1,7 @@
 # Operator guide
 
 *Habits we learned running techne on our own machines — read this after
-[welcome.md](welcome.md), alongside the [README](https://github.com/tenishai/techne/blob/main/README.md).*
+[welcome.md](welcome.md), alongside the [reference](https://github.com/tenishai/techne/blob/main/docs/reference.md).*
 
 The [welcome guide](welcome.md) tours what techne does. This guide is narrower:
 the recommended hook configuration, and five things that cost us real time
@@ -284,7 +284,7 @@ one-line fallback after every import:
 
 - **[welcome.md](welcome.md)** — the first-timer tour: the memory loop, the
   four functions, the features you'd never find on your own.
-- **[README](https://github.com/tenishai/techne/blob/main/README.md)** — the full reference: every CLI command and
+- **[Reference](https://github.com/tenishai/techne/blob/main/docs/reference.md)** and **[configuration](https://github.com/tenishai/techne/blob/main/docs/configuration.md)** — the full reference: every CLI command and
   config key, including the complete `hooks:` block this guide summarizes.
 - **[AGENTS.md](../AGENTS.md)** (`techne guide AGENTS`) — the agent-facing
   version of everything in this guide, short and imperative, plus the doc's own

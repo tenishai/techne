@@ -1799,7 +1799,7 @@ def test_no_carrier_still_documents_the_removed_ceiling():
     first_release = m.start()
     carriers = {
         "techne/config.py": _P("techne/config.py").read_text(),
-        "README.md": _P("README.md").read_text(),
+        "docs/configuration.md": _P("docs/configuration.md").read_text(),
         "CHANGELOG.md [Unreleased]": changelog[:first_release],
     }
 
