@@ -61,7 +61,7 @@ the installed `techne` has the `observe` command — i.e. it's current with the
 repo. Install techne editable so the CLI tracks HEAD and never drifts:
 
 ```sh
-pipx install --force --editable /ABS/PATH/techne   # techne CLI = repo HEAD
+pipx install --force --editable "/ABS/PATH/techne[recommended]"   # techne CLI = repo HEAD
 ```
 
 If your `techne` on PATH is pinned/stale and you can't make it editable,

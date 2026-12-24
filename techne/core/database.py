@@ -682,7 +682,7 @@ CREATE INDEX IF NOT EXISTS idx_curated_memory_superseded ON curated_memory(super
 -- status is constrained to 'active' | 'done' in the application layer.
 -- due_at: ISO text timestamp (same TIMESTAMP convention as all other tables).
 -- last_surfaced_at: stamped each time the post_tool_use hook injects this
---   reminder; NULL means never surfaced. Powers the ~3h repeat-throttle.
+--   reminder; NULL means never surfaced. techne_reminder_list shows it.
 -- Hot-path SELECT is: status='active' AND due_at <= :now; index covers both.
 CREATE TABLE IF NOT EXISTS reminders (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

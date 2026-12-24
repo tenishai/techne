@@ -279,7 +279,7 @@ class TestPostToolUseReminderInjection:
         cfg.db_path = db_path
         return cfg
 
-    def test_due_unthrottled_reminder_appears_in_context(self, db_path: Path) -> None:
+    def test_a_due_reminder_appears_in_context(self, db_path: Path) -> None:
         """A due reminder with no prior surface appears in additionalContext."""
         from techne.hooks.post_tool_use import _inject_due_reminders
 
@@ -291,22 +291,21 @@ class TestPostToolUseReminderInjection:
         assert "buy groceries" in result
         assert "⏰ Reminder:" in result
 
-    def test_recently_surfaced_reminder_is_throttled(self, db_path: Path) -> None:
-        """A reminder surfaced within the throttle window is skipped on subsequent same-session calls."""
+    def test_a_shown_reminder_is_not_shown_again_in_the_session(self, db_path: Path) -> None:
+        """A reminder this session has seen is skipped on its later calls."""
         from techne.hooks.post_tool_use import _inject_due_reminders
 
         past = _iso(_utcnow() - timedelta(minutes=30))
-        add(db_path, "throttled note", past)
+        add(db_path, "seen note", past)
 
         cfg = self._make_config(db_path)
         # First call: id not yet in session-s2's surfaced-set → surfaces, stamps
         # last_surfaced_at=now, records id in the session state.
         _inject_due_reminders(cfg, "session-s2")
-        # Second call within the same session: id IS in session state AND
-        # last_surfaced_at is very recent → throttled.
+        # Second call within the same session: id IS in session state → skipped.
         result = _inject_due_reminders(cfg, "session-s2")
         if result is not None:
-            assert "throttled note" not in result
+            assert "seen note" not in result
 
     def test_old_surface_does_not_reshow_in_the_same_session(self, db_path: Path) -> None:
         """techne#1454: a reminder this session has seen stays hidden, however long ago
@@ -377,13 +376,13 @@ class TestPostToolUseReminderInjection:
 
     def test_new_session_surfaces_despite_recent_stamp(self, db_path: Path) -> None:
         """A session whose surfaced-set is empty always surfaces due reminders,
-        even if last_surfaced_at is within the throttle window (from another session)."""
+        even if another session was shown them moments ago."""
         from techne.hooks.post_tool_use import _inject_due_reminders
 
         past = _iso(_utcnow() - timedelta(minutes=30))
         reminder_id = add(db_path, "new-session bypass", past)
 
-        # Stamp a very recent last_surfaced_at (within throttle window) — simulates
+        # Stamp a very recent last_surfaced_at — simulates
         # this reminder having been surfaced by a different session moments ago.
         from techne.core.database import connect
         recent = _iso(_utcnow() - timedelta(minutes=1))
@@ -398,7 +397,7 @@ class TestPostToolUseReminderInjection:
             conn.close()
 
         cfg = self._make_config(db_path)
-        # "brand-new-session" has an empty surfaced-set → id not in set → bypass throttle.
+        # "brand-new-session" has an empty surfaced-set → id not in set → shown.
         result = _inject_due_reminders(cfg, "brand-new-session")
         assert result is not None
         assert "new-session bypass" in result
@@ -430,7 +429,7 @@ class TestPostToolUseReminderInjection:
         With the old global last-session-id approach, alternating sessions would
         each look like a "new" session on every call, flooding both. With the
         per-session surfaced-set approach, each session independently sees the
-        reminder once and then throttles within its own session.
+        reminder once.
         """
         from techne.hooks.post_tool_use import _inject_due_reminders
 
@@ -444,14 +443,12 @@ class TestPostToolUseReminderInjection:
         assert "concurrent reminder" in result_a
 
         # Session B is independent — its surfaced-set is empty, so it also surfaces.
-        # The ~3h throttle on last_surfaced_at would block it with the old design,
-        # but with per-session state it surfaces correctly.
         result_b = _inject_due_reminders(cfg, "session-concurrent-B")
         assert result_b is not None
         assert "concurrent reminder" in result_b
 
-    def test_within_session_second_call_is_throttled(self, db_path: Path) -> None:
-        """Within one session, a second call within the throttle window does not re-surface."""
+    def test_within_session_second_call_shows_nothing(self, db_path: Path) -> None:
+        """Within one session, a second call does not show the reminder again."""
         from techne.hooks.post_tool_use import _inject_due_reminders
 
         past = _iso(_utcnow() - timedelta(minutes=30))
@@ -463,7 +460,7 @@ class TestPostToolUseReminderInjection:
         assert result1 is not None
         assert "within-session note" in result1
 
-        # Second call: id IS in session-ws's set, last_surfaced_at=now → throttled.
+        # Second call: id IS in session-ws's set → skipped.
         result2 = _inject_due_reminders(cfg, "session-ws")
         if result2 is not None:
             assert "within-session note" not in result2

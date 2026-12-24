@@ -106,7 +106,7 @@ function run(args: string[], stdin?: string): Promise<string> {
       if (code !== 0) {
         warn(
           `capture degraded: ${TECHNE_BIN} ${args[0]} exited ${code} — ` +
-            `stale install? try: pipx install --force --editable <techne repo>`,
+            `stale install? try: pipx install --force --editable "<techne repo>[recommended]"`,
         )
       }
       finish(out)

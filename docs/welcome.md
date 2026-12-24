@@ -198,7 +198,7 @@ derived deterministically from the repo's absolute root, so same-named repos in
 different locations stay separate.
 
 ```bash
-pip install -e ".[codex]"                 # tree-sitter extraction (Python, TypeScript and Go)
+pipx install --force "tenish-techne[recommended,codex]"   # adds tree-sitter (Python, TypeScript and Go)
 techne codex index /path/to/repo          # build this repo's graph
 techne codex index-all                    # refresh every repo you've indexed
 techne codex stats --all                  # every indexed repo and its counts
@@ -223,9 +223,10 @@ reading, plain Grep still wins. The full when-to-use-it philosophy is in
 
 Your agent can leave itself a note for a *future* session — `techne_reminder_add`
 with a due time — and it resurfaces automatically when it comes due, even after a full
-restart. This is how a multi-session task ("after the restart, verify the hook
-actually fires") carries its own follow-up forward instead of relying on you to
-remember. `techne_reminder_list` / `techne_reminder_dismiss` manage them.
+restart. A session shows a due reminder once, and again after a compaction or `/clear`;
+dismiss it to stop it for good. This is how a multi-session task ("after the restart,
+verify the hook actually fires") carries its own follow-up forward instead of relying on
+you to remember. `techne_reminder_list` / `techne_reminder_dismiss` manage them.
 
 ### 🩺 A memory that notices when it's misconfigured
 
