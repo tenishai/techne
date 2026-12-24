@@ -6,7 +6,7 @@ anchor: techne/core/static_direct.py sha=a70c7baba16383dae6c588849f7abc9cc105869
 anchor: techne/core/search.py sha=1d78e0574371e8efc6a0d6a179ccb9a492004efd
 anchor: techne/core/query_embed.py sha=f6306abfd325ec598128c321a181609ec75d1ba7
 anchor: techne/core/vec_ext.py sha=4de2d7c72a9fcd3f11fd7ed58a5d988e43da1ba4
-anchor: techne/platforms/claude_code/hooks.py sha=f5b00d651e3b653612673dc5a0dc0565b2bd8935
+anchor: techne/platforms/claude_code/hooks.py sha=2298b5e52f237b543c88f3d411d3d3adc0da5c38
 ---
 # search / embeddings — hybrid FTS + vector recall
 
