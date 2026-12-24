@@ -169,7 +169,7 @@ helper allows an install unaudited, `watch`/`codex` subcommands are unavailable)
 
 Combine freely — extras compose: `pip install -e ".[vectors,watch,llm]"`. For a
 non-editable install from PyPI, name the extras on the distribution:
-`pipx install "tenish-techne[recommended]"`, or `pipx install "tenish-techne[recommended]==0.21.0"` to pin a release.
+`pipx install "tenish-techne[recommended]"`, or `pipx install "tenish-techne[recommended]==0.22.0"` to pin a release.
 
 **Python 3.14 note:** `fastembed` pulls in `onnxruntime` which has no 3.14 wheel yet. `techne` auto-selects `model2vec` (a numpy-only static embedding backend, no onnxruntime/torch) as the vector backend on 3.14+ instead. FTS5 search works fully on every supported Python (3.11+); vector search works via whichever backend is available.
 
@@ -213,10 +213,10 @@ is no `latest` tag, so name the version. The image runs the MCP server over stdi
 store is deleted with the container:
 
 ```bash
-docker run -i --rm -v techne-home:/root/.techne ghcr.io/tenishai/techne:v0.21.0
+docker run -i --rm -v techne-home:/root/.techne ghcr.io/tenishai/techne:v0.22.0
 # the CLI, against the same store:
 docker run --rm -v techne-home:/root/.techne --entrypoint techne \
-  ghcr.io/tenishai/techne:v0.21.0 architect search "memory"
+  ghcr.io/tenishai/techne:v0.22.0 architect search "memory"
 ```
 
 The image registers no hooks. Capture and per-turn recall need techne installed where
