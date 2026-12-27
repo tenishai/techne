@@ -147,11 +147,12 @@ jobs:
 
       # With both installed, 3.14 selects model2vec, and eval-vec already runs the whole
       # suite that way. Without it this leg selects fastembed: does fastembed work on 3.14?
+      # safetensors came with model2vec, and tests/test_static_direct.py runs when it's there.
       - name: Use fastembed on the 3.14 leg
         if: matrix.python-version == '3.14'
         working-directory: techne
         run: |
-          uv pip uninstall --python .venv-ci/bin/python model2vec
+          uv pip uninstall --python .venv-ci/bin/python model2vec safetensors
           .venv-ci/bin/python -c "from techne.core.embeddings import _select_backend as s; b = s(None); print(b); assert b[0] == 'fastembed'"
 
       # THE EXTRA ALONE IS NOT THE FIX, and shipping it alone would have been

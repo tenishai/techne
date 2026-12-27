@@ -311,7 +311,7 @@ def test_each_leg_prefetches_the_backend_ITS_python_actually_gets():
     evalvec_runs = _run_lines("eval-vec").lower()
 
     mentions = [ln for ln in test_runs if "model2vec" in ln]
-    assert mentions == ["uv pip uninstall --python .venv-ci/bin/python model2vec"], (
+    assert mentions == ["uv pip uninstall --python .venv-ci/bin/python model2vec safetensors"], (
         "the `test` legs run FASTEMBED: model2vec is never installed below 3.14 and "
         "is removed on 3.14, so a model2vec pre-fetch raises ModuleNotFoundError. "
         f"Only the uninstall may name it, got {mentions}"
