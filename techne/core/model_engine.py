@@ -1,7 +1,7 @@
 """How techne's model calls go out (techne#1189).
 
 Every model call techne makes itself (LLM thread detection and summaries, session-end
-reflection, the headless custodian rails) goes through
+reflection, the headless custodian rails, the nightly `revise` job) goes through
 `thread_orchestrator._make_generate_fn`, and that function asks `config.model_engine`
 how to send it:
 
@@ -32,7 +32,8 @@ a Claude Code that is set up that way. So the claim is "never an exported Anthro
 not "always the subscription login".
 
 The engine picks the transport; the model keys (`model`, `reflect.model`,
-`custodian.model`, `custodian.rail_models`) still pick the model. Under ``claude-code``
+`custodian.model`, `custodian.rail_models`, `revise.screen_model`,
+`revise.judge_model`) still pick the model. Under ``claude-code``
 that value goes to ``--model``, so it must be a Claude alias or id. ``llm_api_base`` and
 ``llm_api_key`` are LiteLLM settings and are not used.
 
@@ -67,8 +68,8 @@ CLAUDE_CODE = "claude-code"
 MODEL_ENGINES = (LITELLM, CLAUDE_CODE)
 
 #: A ``claude -p`` call always has a bound. LiteLLM's path leaves it unset unless the
-#: caller sets ``llm_timeout`` on its config copy (only the custodian does, from
-#: ``custodian.timeout_seconds``), but a subprocess that never returns would hang its
+#: caller sets ``llm_timeout`` on its config copy (the custodian and ``revise`` do,
+#: each from its own ``timeout_seconds``), but a subprocess that never returns would hang its
 #: caller with nothing reporting it, so this engine applies a default otherwise.
 DEFAULT_CLAUDE_TIMEOUT_S = 300
 

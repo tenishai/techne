@@ -499,6 +499,7 @@ def _declared_outbox_targets(config) -> set[str]:
 #: producer. Generous, because not every session produces a thread summary.
 _PRODUCER_SILENT_AFTER = timedelta(days=7)
 
+
 #: Hooks whose rail is behind a config flag, and the flag that gates it.
 #: CONFIG IS READ FIRST, MARKER SECOND — deliberately (#469 review). Because a
 #: disabled rail records nothing, a rail switched OFF after use keeps its last
@@ -600,8 +601,7 @@ def check_hooks(config) -> list[CheckResult]:
             (
                 started
                 for sid, started in conn.execute(
-                    "SELECT id, started_at FROM sessions ORDER BY started_at DESC "
-                    "LIMIT ? OFFSET 1",
+                    "SELECT id, started_at FROM sessions ORDER BY started_at DESC LIMIT ? OFFSET 1",
                     (len(present) + 1,),
                 )
                 if sid not in present
@@ -2053,6 +2053,18 @@ def _rail_consumption(conn, rail: str) -> tuple[int, str | None]:
     return pending or 0, (last_decision or None)
 
 
+#: A nightly job that misses one night is late; two is a schedule that stopped.
+_REVISE_OVERDUE = timedelta(days=2)
+
+
+def _older_than(ts: object, age: timedelta) -> bool:
+    try:
+        then = datetime.fromisoformat(str(ts))
+    except ValueError:
+        return False  # an unreadable marker is the outcome check's business
+    return datetime.now(timezone.utc) - then > age
+
+
 def _rail_binding(config, rail: str) -> tuple[bool, str]:
     """Is *rail* bound to a model RIGHT NOW? Returns (bound, why_not).
 
@@ -2092,6 +2104,11 @@ def _rail_binding(config, rail: str) -> tuple[bool, str]:
             return False, "reflect.enabled = false"
         if not config.reflect.model:
             return False, "reflect.model unset"
+        return True, ""
+
+    if rail == "revise":
+        if not (config.revise.screen_model and config.revise.judge_model):
+            return False, "revise.screen_model or revise.judge_model unset"
         return True, ""
 
     from techne.core.custodian import effective_model
@@ -2206,7 +2223,8 @@ def check_model_bound_rails(config) -> list[CheckResult]:
         # one that HAS an automatic path today, and it is the rail the finding came
         # from. It is not in the custodian registry (it has its own runner), so it is
         # named explicitly rather than inferred.
-        for rail in [*sorted(RAILS), "reflect"]:
+        # `revise` likewise: its runner is `revise_run`.
+        for rail in [*sorted(RAILS), "reflect", "revise"]:
             marker = get_state(conn, f"{MARKER_PREFIX}:{rail}:last_run") or {}
             outcome = str(marker.get("outcome", ""))
             ts = marker.get("ts")
@@ -2268,7 +2286,11 @@ def check_model_bound_rails(config) -> list[CheckResult]:
                 )
                 continue
 
-            if outcome in ("error", "partial"):
+            if rail == "revise" and _older_than(ts, _REVISE_OVERDUE):
+                # It is the one rail with a schedule of its own, and a schedule that stopped
+                # leaves its last good marker behind.
+                verdict, remedy = Verdict.STALE, "techne custodian revise"
+            elif outcome in ("error", "partial"):
                 # `partial` is BROKEN deliberately, and the noise hazard is real and
                 # accepted: one refusal in twenty marks the rail until the next fully
                 # clean run. Kept because "ran and reported trouble" has no other
@@ -3366,8 +3388,7 @@ def check_vector_coverage(config) -> CheckResult:
             f"live knowledge={total}, embedded={embedded}, stale={stale}, "
             f"superseded={superseded}, superseded-but-embedded={orphans}, "
             f"dangling={dangling}, unembedded-within-grace="
-            f"{sum(sibling_pending.values())}"
-            + (", reembed_in_progress=True" if reembed else "")
+            f"{sum(sibling_pending.values())}" + (", reembed_in_progress=True" if reembed else "")
         ),
         detail=detail,
         remedy=None if healthy else "techne vectors backfill",

@@ -217,7 +217,7 @@ The keys that choose **where memory can go**, or what reaches the model's contex
 (the whole block, so `sync.allow_unlisted_adapter`, `sync.allowed_sinks` and
 `sync.allow_unlisted_sinks` ride with it), `connections`, `llm_api_base`, `llm_api_key`,
 `model`, `model_engine`, `reflect.model`, `conflict.model`, `custodian.model`,
-`custodian.rail_models`, `archivist_db_path`, `standalone`, `archivist`, `archivist_publish_tags`, `recall.allowed_sources`,
+`custodian.rail_models`, `revise`, `archivist_db_path`, `standalone`, `archivist`, `archivist_publish_tags`, `recall.allowed_sources`,
 `recall.allow_unlisted_sources`, `stores` — can be pinned in a `config.operator.yaml` that techne honors **only
 while the file is provably not writable by the process reading it**. Resolved in order:
 
@@ -294,6 +294,39 @@ llm_api_key: sk-your-virtual-key      # optional; omit to use the provider's env
 
 Without the `[llm]` extra, the operator path degrades gracefully — the resident (agent's-own-model) path covers everything an interactive session needs. Switch providers by changing the one `model` line.
 
+### The nightly memory check
+
+`techne custodian revise` finds stored facts that newer ones have overtaken. Run it from cron,
+launchd or a systemd timer; it needs no agent session. It is off until both models are set:
+
+```yaml
+revise:
+  screen_model: openai/small-model    # reads every new fact against 20 older ones
+  judge_model: openai/better-model    # gives the verdict on what the screen flags
+  max_new_facts: 60                   # new facts read per run; the rest wait
+  max_judged: 18                      # new facts judged per run; this bounds the cost
+  timeout_seconds: 180                # limit for each model call
+  repos:                              # what the source checks may look at
+    acme/app: ~/src/app               #   name -> local clone; "owner/repo" allows GitHub too
+  hosts:
+    box: me@box.example               #   name -> ssh destination, for container state
+  folders:
+    - ~/notes                         #   files that may be read
+```
+
+**What it changes.** Nothing by itself. Corrections wait as candidates (`techne reflect review`),
+with the old text kept. The note in `reports/` under your data directory (`~/.techne` by default) starts with what needs you.
+
+**What it can look at.** Only the repos, hosts and folders you list. The model picks lookups from
+a fixed list and techne runs them, read-only; it never gets a shell. Paths that look like they
+hold secrets are refused, and evidence is redacted before a model sees it. Fact text and the
+lines it looks up do go to the models you name. Repos are read at `origin/main`, which it
+fetches first. GitHub lookups use your `gh` login, and container lookups use your ssh keys and
+need `docker` on that host.
+
+**When it fails.** It stops after three failed calls in a row and picks up there next time.
+`techne doctor` shows the last run, and reads stale after two days without one.
+
 ### Claude Code engine (`model_engine: claude-code`)
 
 If you use Claude Code, techne can run its own model calls through your `claude` CLI
@@ -307,7 +340,8 @@ custodian:
 ```
 
 This covers every call techne makes itself: LLM thread detection and summaries,
-session-end reflection and the headless custodian rails. The resident path is unchanged.
+session-end reflection, the headless custodian rails and the nightly memory check. The
+resident path is unchanged.
 Each call runs `claude -p`, normally on your Claude Code login, so it counts against
 your plan's usage limits. `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` are not passed
 to it even when they're set, because `claude -p` would otherwise bill that key instead

@@ -32,7 +32,8 @@ SCOPE: DESTINATION, NOT VOLUME
 govern how much goes there: ``threads.detector='llm'`` or ``reflect.enabled``
 increase the traffic to the endpoint, but they cannot change which endpoint it
 is, because the endpoint-selecting keys (``model``, ``reflect.model``,
-``conflict.model``, ``llm_api_base``, ``llm_api_key``) are all in the set. That
+``conflict.model``, the ``custodian`` and ``revise`` models, ``llm_api_base``,
+``llm_api_key``) are all in the set. That
 line is drawn on purpose so the guarantee is statable: an agent under a locked
 operator layer can make techne talk more, never to somewhere new.
 
@@ -102,6 +103,10 @@ EGRESS_KEYS: tuple[str, ...] = (
     # is the exact gap the reflect/conflict entries above exist to close.
     "custodian.model",
     "custodian.rail_models",
+    # The whole block. Its models are destinations like the custodian's. Its repos, hosts and
+    # folders decide what gets read and put in front of those models, so an agent that could
+    # add a folder could send its files out.
+    "revise",
     # standalone=false routes team memory to the archivist sink at this path.
     "archivist_db_path",
     "standalone",

@@ -5,6 +5,10 @@ All notable changes to techne are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Added
+
+- **`techne custodian revise` finds facts that newer ones have overtaken.** It reads what was stored since its last run, compares each new fact with the older ones most like it, looks the suspicious ones up at the source (your repos, GitHub, listed files, running containers), and writes a note to `~/.techne/reports`. Corrections wait in the review queue; nothing is changed. It needs no agent client, so any scheduler can run it. Off until you set `revise.screen_model` and `revise.judge_model`: see [the nightly memory check](docs/configuration.md#the-nightly-memory-check).
+
 ## [0.22.0] — 2026-12-24
 
 ### Upgrading

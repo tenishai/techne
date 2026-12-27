@@ -2045,6 +2045,51 @@ def _rail_failed(run: dict) -> bool:
     )
 
 
+@custodian.command("revise")
+@click.option("--dry-run", is_flag=True, default=False, help="Show what would be read.")
+@click.option("--json", "as_json", is_flag=True, default=False, help="Print the counts as JSON.")
+@click.pass_context
+def custodian_revise(ctx, dry_run, as_json):
+    """Find facts that newer ones have overtaken, and check them at the source.
+
+    Reads what was stored since the last run and writes a note to <data_dir>/reports.
+    Corrections wait for review; nothing is changed. Meant for a nightly schedule. Needs
+    revise.screen_model and revise.judge_model.
+    """
+    import json as _json
+
+    from techne.core.revise_run import preview, run_revise
+
+    config = ctx.obj["config"]
+    if dry_run:
+        p = preview(config)
+        click.echo(
+            _json.dumps(p)
+            if as_json
+            else f"{p['new_facts']} new fact(s) to read, {p['unread']} left for later, "
+            f"{p['waiting']} pair(s) waiting to be judged. No model was called."
+        )
+        return
+    report = run_revise(config)
+    if not report["bound"]:
+        click.echo("Off: set revise.screen_model and revise.judge_model to switch it on.")
+        return
+    # Counts and the path only: this output goes to logs and notifications.
+    counts = {k: len(report[k]) for k in ("outdated", "holds", "unsure", "asks")}
+    counts |= {k: report[k] for k in ("new_asks", "screened", "waiting", "unread", "failed")}
+    if as_json:
+        click.echo(_json.dumps({**counts, "ok": not report["error"], "note": report["note"]}))
+    else:
+        click.echo(
+            f"{counts['asks']} need you, {counts['outdated']} ready to correct, "
+            f"{counts['unsure']} couldn't be told, {counts['waiting']} waiting."
+        )
+        click.echo(f"Note: {report['note']}")
+    if report["error"]:
+        click.echo(report["error"], err=True)
+        raise SystemExit(1)
+
+
 @custodian.command("run")
 @click.option("--rail", "rail_names", multiple=True, help="Rail to run (repeatable). Default: all.")
 @click.option("--limit", type=int, default=None, help="Max prompts per rail this run.")

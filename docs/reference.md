@@ -369,6 +369,10 @@ techne custodian run [--rail R] [--limit N] [--dry-run] [--json]
                                            # run the rails headlessly with the bound model
                                            # (what a scheduler calls)
 
+techne custodian revise [--dry-run] [--json]
+                                           # find facts newer ones have overtaken, check them
+                                           # at the source, write a note (run it nightly)
+
 techne evidence SESSION_ID [--since ISO_TS]
                                            # evidence gate (#105): show what an agent actually did
                                            # (artifacts, commits, actions, test results) — verify
