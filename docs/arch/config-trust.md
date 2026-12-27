@@ -1,7 +1,7 @@
 ---
 card: arch-card:techne-config-trust
 updated: 2026-12-27
-anchor: techne/security/config_trust.py sha=551b57a35523b51becdecfe02715b74badccea13
+anchor: techne/security/config_trust.py sha=55ea1841095d65cb6518295ba1248e8d72c108ec
 ---
 # config-trust — operator-vs-agent boundary over egress-selecting config (techne#393)
 

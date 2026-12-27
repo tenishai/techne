@@ -32,7 +32,8 @@ SCOPE: DESTINATION, NOT VOLUME
 govern how much goes there: ``threads.detector='llm'`` or ``reflect.enabled``
 increase the traffic to the endpoint, but they cannot change which endpoint it
 is, because the endpoint-selecting keys (``model``, ``reflect.model``,
-``conflict.model``, ``llm_api_base``, ``llm_api_key``) are all in the set. That
+``conflict.model``, the ``custodian`` and ``revise`` models, ``llm_api_base``,
+``llm_api_key``) are all in the set. That
 line is drawn on purpose so the guarantee is statable: an agent under a locked
 operator layer can make techne talk more, never to somewhere new.
 

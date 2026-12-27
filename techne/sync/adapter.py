@@ -138,7 +138,8 @@ def load_adapter(name: str, *, allow_unlisted: bool = False, **kwargs) -> SyncAd
     is ``litellm`` in ``core/thread_orchestrator.py``, already governed by
     ``EGRESS_KEYS`` (``model``, ``reflect.model``, ``conflict.model``,
     ``llm_api_base``, ``llm_api_key``), and ``github_issues`` is INGEST via the
-    ``gh`` CLI.
+    ``gh`` CLI. Two paths added since are governed the same way: the ``claude`` CLI
+    (``model_engine``) and the ``git``, ``gh`` and ``ssh`` lookups of ``revise``.
 
     So the real hole is not a URL, it is THIS FUNCTION: it will import any class
     registered under the ``techne.sync_adapters`` entry-point group and hand it

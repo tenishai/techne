@@ -340,7 +340,8 @@ custodian:
 ```
 
 This covers every call techne makes itself: LLM thread detection and summaries,
-session-end reflection and the headless custodian rails. The resident path is unchanged.
+session-end reflection, the headless custodian rails and the nightly memory check. The
+resident path is unchanged.
 Each call runs `claude -p`, normally on your Claude Code login, so it counts against
 your plan's usage limits. `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` are not passed
 to it even when they're set, because `claude -p` would otherwise bill that key instead
