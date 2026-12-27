@@ -76,6 +76,15 @@ def test_only_older_live_rows_are_offered(db, no_vectors):
     assert later not in _offered(db, new)
 
 
+def test_generated_document_cards_are_neither_new_nor_old(db, no_vectors):
+    store(db, "widgetd gateway port transcript", type="document_card", tags="doc:1")
+    old = store(db, "The widgetd gateway listens on port 9410", type="fact")
+    card = store(db, "widgetd gateway port question", type="document_card", tags="doc:2")
+    new = store(db, "widgetd gateway moved to port 9500", type="fact")
+    assert _offered(db, new) == [old]
+    assert _offered(db, card) is None
+
+
 def test_the_shortlist_is_capped(db, no_vectors):
     for n in range(5):
         store(db, f"quasar pump calibration {n}", type="fact")

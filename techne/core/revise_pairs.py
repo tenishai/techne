@@ -23,6 +23,7 @@ import re
 import sqlite3
 from collections import Counter, defaultdict
 
+from techne.core.cards import CARD_TYPE
 from techne.core.knowledge import LESSON_TYPES_SQL
 
 log = logging.getLogger(__name__)
@@ -56,7 +57,9 @@ def _live_rows(conn: sqlite3.Connection) -> dict[int, dict]:
         for r in conn.execute(
             "SELECT id, type, content, tags, confidence, event_at, created_at FROM knowledge "
             "WHERE superseded_by IS NULL AND status != 'archived' "
-            f"AND type NOT IN {LESSON_TYPES_SQL}"
+            # Cards point at librarian documents. They state nothing that can go out of date.
+            f"AND type NOT IN {LESSON_TYPES_SQL} AND type != ?",
+            (CARD_TYPE,),
         )
     }
 
