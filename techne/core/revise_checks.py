@@ -157,7 +157,7 @@ def _repo_file(req: dict, allowed: Allowed) -> tuple[str, str]:
     where = f"{name}/{path} at origin/main"
     if not listed:
         return where, "There is no such file on the main branch."
-    # "<mode> <type> <id>\t<path>\0" for each entry. Trust the path git found, not the one asked for.
+    # "<mode> <type> <id>\t<path>\0" for each entry. Trust the path git found, not the request.
     entry, _, rest = listed.partition("\0")
     about, _, found = entry.partition("\t")
     kind, blob = about.split()[1:3]
