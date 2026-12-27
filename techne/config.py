@@ -4,7 +4,7 @@ import copy
 import os
 import sys
 from dataclasses import MISSING as _NO_FACTORY
-from dataclasses import dataclass, field, fields, is_dataclass
+from dataclasses import asdict, dataclass, field, fields, is_dataclass
 from pathlib import Path
 from typing import Any, Literal, get_args
 
@@ -823,6 +823,57 @@ class CustodianConfig:
     timeout_seconds: int = 120
 
 
+@dataclass
+class ReviseConfig:
+    """The nightly check for facts that newer ones have overtaken (`custodian revise`).
+
+    Off until both models are set, and it never falls back to `Config.model`, for the reason
+    `CustodianConfig` gives. `repos`, `hosts` and `folders` are the only places its source
+    checks may look. Empty means none.
+    """
+
+    #: Reads every new fact against older ones. A cheap model is enough.
+    screen_model: str = ""
+    #: Gives the verdict on what the screen flags.
+    judge_model: str = ""
+    #: New facts read per run. The rest wait for the next one.
+    max_new_facts: int = 60
+    #: New facts whose flagged pairs are judged per run: what bounds the judge's cost.
+    max_judged: int = 18
+    #: Per-call timeout, seconds.
+    timeout_seconds: int = 180
+    #: Name -> local clone. Name it "owner/repo" to allow GitHub lookups too.
+    repos: dict[str, str] = field(default_factory=dict)
+    #: Name -> ssh destination, for asking what a container is running.
+    hosts: dict[str, str] = field(default_factory=dict)
+    #: Folders on this machine whose files may be read.
+    folders: list[str] = field(default_factory=list)
+
+
+def _revise_config(raw: dict) -> ReviseConfig:
+    """Parse and validate the `revise` block. A key that isn't one is an error: a typo here
+    would quietly switch off a limit or a source."""
+    unknown = sorted(set(raw) - {f.name for f in fields(ReviseConfig)})
+    if unknown:
+        raise ValueError(f"Unknown revise setting(s): {', '.join(unknown)}.")
+    default = ReviseConfig()
+    out: dict = {k: str(raw.get(k) or "") for k in ("screen_model", "judge_model")}
+    for key in ("max_new_facts", "max_judged", "timeout_seconds"):
+        out[key] = int(raw.get(key, getattr(default, key)))
+        if out[key] < 1:
+            raise ValueError(f"revise.{key} must be >= 1, got {out[key]}.")
+    for key in ("repos", "hosts"):
+        value = raw.get(key) or {}
+        if not isinstance(value, dict):
+            raise ValueError(f"revise.{key} must be a mapping of name -> location.")
+        out[key] = {str(k): str(v) for k, v in value.items()}
+    folders = raw.get("folders") or []
+    if not isinstance(folders, list):
+        raise ValueError("revise.folders must be a list of folders.")
+    out["folders"] = [str(f) for f in folders]
+    return ReviseConfig(**out)
+
+
 def _positive_floor(value: object) -> int:
     """Validate ``conflict.min_shared_keywords``: >= 1, or raise.
 
@@ -966,6 +1017,7 @@ class Config:
     heuristic: HeuristicConfig = field(default_factory=HeuristicConfig)
     reflect: ReflectConfig = field(default_factory=ReflectConfig)
     custodian: CustodianConfig = field(default_factory=CustodianConfig)
+    revise: ReviseConfig = field(default_factory=ReviseConfig)
     architect: ArchitectConfig = field(default_factory=ArchitectConfig)
     search: SearchConfig = field(default_factory=SearchConfig)
     recall: RecallConfig = field(default_factory=RecallConfig)
@@ -1511,6 +1563,9 @@ class Config:
                 timeout_seconds=timeout,
             )
 
+        if "revise" in raw and isinstance(raw["revise"], dict):
+            cfg.revise = _revise_config(raw["revise"])
+
         if "reflect" in raw and isinstance(raw["reflect"], dict):
             r = raw["reflect"]
             _rd = ReflectConfig()  # fallbacks follow the dataclass, not a copy of it (#1070)
@@ -1773,6 +1828,7 @@ class Config:
                 "max_items_per_rail": self.custodian.max_items_per_rail,
                 "timeout_seconds": self.custodian.timeout_seconds,
             },
+            "revise": asdict(self.revise),
             "reflect": {
                 "enabled": self.reflect.enabled,
                 "min_observations_per_thread": self.reflect.min_observations_per_thread,

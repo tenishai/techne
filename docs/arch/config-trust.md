@@ -1,7 +1,7 @@
 ---
 card: arch-card:techne-config-trust
-updated: 2026-10-25
-anchor: techne/security/config_trust.py sha=628412978c1826c2b191da0ee9929304caf67b71
+updated: 2026-12-27
+anchor: techne/security/config_trust.py sha=551b57a35523b51becdecfe02715b74badccea13
 ---
 # config-trust — operator-vs-agent boundary over egress-selecting config (techne#393)
 
@@ -52,3 +52,4 @@ A LABEL IS NOT A ROUTE, and the distinction is the classification's whole job (t
 **techne#1298 — `archivist_publish_tags` IS GOVERNED.** A non-empty list turns on the publish lane and decides which knowledge leaves for a network archivist, so it chooses what goes to a destination, like `archivist`. The sink that delivers it is admitted separately through `sync.allowed_sinks`, which `sync` already covers as a whole block. Its probe is `["team"]`; an empty list is the lane's off state and would prove nothing.
 
 **techne#552 — `archivist` IS THE SUCCESSOR TO `standalone` AND IS GOVERNED FOR THE SAME REASON.** It selects WHICH STORE the seam is bound to: `store` routes distilled knowledge into a separate db, `local` keeps it in this instance's own table, `none` opts out. That is a destination choice by definition. Governing the predecessor and not the successor would leave the new spelling as an unpinned way to repoint what the old spelling cannot — the exact gap the `reflect.model` / `conflict.model` pair exists to close. NOTE the probe in `_EGRESS_PROBES` uses `local`, not `store`: the loader rejects `store` with no target, and a probe that raises would prove the key VALIDATES rather than that stripping it DENIES anything, which is what that guard is for.
+- **THE WHOLE `revise` BLOCK IS GOVERNED, not only its two models.** Its `repos`, `hosts` and `folders` decide what gets read and put in front of those models, so an agent that could add a folder could send its files out.

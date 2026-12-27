@@ -355,6 +355,9 @@ COMMAND_TREE_AT_LAST_REVIEW = {
     "compact",
     "context",
     "custodian",
+    # Re-read when adding it: `custodian revise` reads knowledge rows, repos and listed files,
+    # and writes candidates and a note. It touches no transcript.
+    "custodian revise",
     "custodian run",
     "custodian status",
     "deposit",

@@ -1038,6 +1038,7 @@ _EGRESS_PROBES: dict[str, object] = {
     "model_engine": "claude-code",
     "model": "openai/probe-model",
     "reflect.model": "openai/probe-reflect",
+    "revise": {"judge_model": "openai/probe-judge", "folders": ["/tmp/probe-folder"]},
     "conflict.model": "openai/probe-conflict",
     # techne#552. `archivist` selects WHICH STORE the seam is bound to. Probes "local"
     # rather than "store" because the loader rejects `store` with no target — a probe

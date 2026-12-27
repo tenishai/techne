@@ -102,6 +102,10 @@ EGRESS_KEYS: tuple[str, ...] = (
     # is the exact gap the reflect/conflict entries above exist to close.
     "custodian.model",
     "custodian.rail_models",
+    # The whole block. Its models are destinations like the custodian's. Its repos, hosts and
+    # folders decide what gets read and put in front of those models, so an agent that could
+    # add a folder could send its files out.
+    "revise",
     # standalone=false routes team memory to the archivist sink at this path.
     "archivist_db_path",
     "standalone",

@@ -613,7 +613,9 @@ def _make_generate_fn(config: Config):
 
         kwargs: dict = {
             "model": config.model,
-            "max_tokens": 4096,
+            # Optional, like llm_timeout below: a model that thinks before it answers can
+            # spend 4096 tokens before the answer starts.
+            "max_tokens": getattr(config, "llm_max_tokens", 0) or 4096,
             "messages": [{"role": "user", "content": prompt}],
         }
         if config.llm_api_base:

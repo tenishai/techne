@@ -1,7 +1,11 @@
 ---
 card: arch-card:techne-custodian
-updated: 2026-08-23
+updated: 2026-12-27
 anchor: techne/core/custodian.py sha=25cad6fb522cf8404c52cb8fe0cc16ad4e6b3b94
+anchor: techne/core/revise.py sha=4428aacdcbae59b1d57fae9836e92ebc6aa6f8bb
+anchor: techne/core/revise_checks.py sha=86357709126767426dcef5f63821d45e95cc080c
+anchor: techne/core/revise_pairs.py sha=e92d0b6cc17aa585230f70d3f2b0ff34652129e7
+anchor: techne/core/revise_run.py sha=5c71f6ade0c6b3f76ab1cbeabac6e2e6c269149e
 ---
 # custodian — headless emit→ingest rails (techne#555)
 
@@ -54,7 +58,14 @@ MEASURED, so nobody re-derives it (2026-08-21). TEST AGAINST THE INFERENCE HOST,
 - **RETRACTED**: an earlier draft of this card concluded that #555's premise — "a small local model is adequate for the mechanical passes" — did not hold at real prompt sizes. THAT CONCLUSION WAS WRONG, and it was wrong because the measurement was taken on hardware that cannot serve a model, not because the premise is. A 9B model on the inference host answers the same prompt in 11.6s. THE LESSON IS ABOUT THE TEST BED, NOT THE MODEL: a latency number measured on the wrong host is not evidence about the model, and generalising from it produced a confident, load-bearing, false claim in a design document.
 - With `timeout_seconds: 60` (against the slow local model) the run terminated at 63.7s, exited 1, and recorded `error — APIConnectionError … Timeout` where before it would have hung indefinitely. THE TIMEOUT DEFECT IS UNAFFECTED BY THE RETRACTION ABOVE: it is about a hung call not being an exception, which is true at any latency — the slow host only made it visible.
 - With a 900s timeout the same rail completed end-to-end: `emitted 1, answered 1, failed 0`, verdicts `supersede=3, noop=2`, marker `ok — answered 1/1`, and the 5 written rows carry `model_used='ollama/llama3.2'` rather than 'agent-assisted'.
-CONSUMERS: `techne custodian run|status` (cli.py); `checks.check_model_bound_rails` (subsystem `custodian`, one CheckResult per rail plus `reflect`).
+THE `revise` JOB (`custodian revise`) — NOT A RAIL, BUT IT SHARES THE MARKER. A rail is one prompt and one ingest per item; this needs two models with lookups between them: new rows → `revise_pairs` (no model, 20 older rows each) → screen (cheap model) → waiting list → plan (cheap model picks lookups) → `revise_checks` → judge (better model) → `knowledge_candidates` (origin `revise`) + a note. Config is its own `revise` block; unbound until both models are set, with no fallback to `Config.model`.
+- **THE MODEL NEVER GETS A COMMAND.** It fills in one of six lookup shapes. Repos and hosts are names resolved through config, everything else is a literal argument, no local shell runs, and secret-looking paths are refused after symlinks are resolved. A new lookup goes in `_CHECKS` and `MENU` together, with a refusal test.
+- **"NOT FOUND" IS AN ANSWER, "COULD NOT LOOK" IS NOT.** `Evidence.ok` separates them, and only answered lookups count as proof.
+- **NOTHING IS LEFT OUT SILENTLY.** A row goes on the retry list before it is read and leaves once it has been; unjudged pairs stay on the waiting list; both are counted in the note. Dropped after three nights, also counted.
+- **FAILURES ARE COUNTED PER STEP.** One shared counter let a dead judge model run to the end, because the working plan calls between kept resetting it.
+- **THE OLD TEXT IS KEPT WHOLE** under the correction. No model rewrites a fact.
+- **MEASURED 2026-12 on a private test set:** a small model screened as well as a large one, and was not good enough to judge (it wanted to change facts that still held). Its replies include its own thinking, and the rails' 4,096-token limit would have cut off 36 of 191, hence `llm_max_tokens`.
+CONSUMERS: `techne custodian run|status|revise` (cli.py); `checks.check_model_bound_rails` (subsystem `custodian`, one CheckResult per rail plus `reflect`).
 FAIL-MODES: unbound → runs nothing, exit 0, no marker (correct, not a failure). Bound + answered-zero-of-N → exit 1 so a scheduler whose only signal is exit status can tell it did nothing.
 TESTING: tests/test_custodian.py. Guards mutated and killed, plus all 18 producer-label forwards mutated line-by-line. TWO LESSONS WORTH MORE THAN THE TESTS:
   1. THE TIMEOUT GAP WAS INVISIBLE TO MUTATION AND TO THE SUITE. 9/9 guard mutants died and told us nothing; a call that never returns is not an exception, so no assertion in the harness could observe it. Running the real CLI against a real model found it in one command.
