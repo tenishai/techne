@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import posixpath
 import re
 import shlex
 import subprocess
@@ -115,7 +116,8 @@ def _inside_repo(path: str) -> str:
         raise Refused("path must stay inside the repo")
     if _is_secret(path):
         raise Refused("that path may hold secrets")
-    return path
+    # "deploy/" and "deploy/." list what is in the folder, "deploy" names the folder itself.
+    return posixpath.normpath(path) if path else path
 
 
 def _around(body: str, text: str) -> str:
@@ -135,11 +137,12 @@ def _around(body: str, text: str) -> str:
 def _repo_text(req: dict, allowed: Allowed) -> tuple[str, str]:
     name, folder = _repo(req, allowed)
     text, path = _word(req, "text"), _inside_repo(_word(req, "path", needed=False))
-    argv = ["git", "-C", folder, "grep", "-n", "-I", "-F", "-e", text, "origin/main", "--"]
-    found = _run(argv + ([path] if path else []), ok_codes=(0, 1)).splitlines()
-    # "origin/main:<path>:<line>:<text>"
-    rows = [r.split(":", 1)[1] for r in found if ":" in r]
-    shown = [r for r in rows if not _is_secret(r.split(":", 1)[0])]
+    # -z: without it git quotes unusual names, and a ":" in one looks like its end.
+    argv = ["git", "-C", folder, "grep", "-z", "-n", "-I", "-F", "-e", text, "origin/main", "--"]
+    found = _run(argv + ([path] if path else []), ok_codes=(0, 1)).split("\n")
+    # "origin/main:<path>\0<line>\0<text>"
+    rows = [r.removeprefix("origin/main:").split("\0", 2) for r in found]
+    shown = [":".join(r) for r in rows if len(r) == 3 and not _is_secret(r[0])]
     where = f"{name} at origin/main" + (f", {path}" if path else "")
     # Count only what is shown: a count that includes refused files would answer a guess about them.
     if not shown:
@@ -150,13 +153,19 @@ def _repo_text(req: dict, allowed: Allowed) -> tuple[str, str]:
 def _repo_file(req: dict, allowed: Allowed) -> tuple[str, str]:
     name, folder = _repo(req, allowed)
     path = _inside_repo(_word(req, "path"))
-    listed = _run(["git", "-C", folder, "ls-tree", "origin/main", "--", path]).split()
+    listed = _run(["git", "-C", folder, "ls-tree", "-z", "origin/main", "--", path])
     where = f"{name}/{path} at origin/main"
     if not listed:
         return where, "There is no such file on the main branch."
-    if listed[1] != "blob":
-        raise Refused("that path is a folder")
-    body = _run(["git", "-C", folder, "cat-file", "blob", listed[2]])
+    # "<mode> <type> <id>\t<path>\0" for each entry. Trust the path git found, not the one asked for.
+    entry, _, rest = listed.partition("\0")
+    about, _, found = entry.partition("\t")
+    kind, blob = about.split()[1:3]
+    if rest or kind != "blob" or found != path:
+        raise Refused("that path is not one file")
+    if _is_secret(found):
+        raise Refused("that path may hold secrets")
+    body = _run(["git", "-C", folder, "cat-file", "blob", blob])
     return where, _around(body, _word(req, "text", needed=False))
 
 

@@ -67,6 +67,56 @@ def test_repo_file_shows_the_lines_around_a_match(allowed):
     assert e.ok and "no such file" in e.text
 
 
+@pytest.fixture
+def secrets(tmp_path):
+    """A repo whose secret files sit where a folder path, or an unusual name, could reach them."""
+    repo = tmp_path / "secrets"
+    for path in (".env", "deploy/.env.prod", "one/site.key", "caf\u00e9/site.key", "a:b/id_rsa"):
+        (repo / path).parent.mkdir(parents=True, exist_ok=True)
+        (repo / path).write_text("ADMIN = swordfish\n")
+    (repo / "docs").mkdir()
+    (repo / "docs/a.md").write_text("ADMIN is a role\n")
+    _git(repo, "init", "-q", "-b", "main")
+    _git(repo, "add", "-A", "-f")
+    _git(repo, "commit", "-qm", "one")
+    _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    return Allowed({"acme/app": str(repo)}, {}, [])
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        ".",
+        "./",
+        "deploy",
+        "deploy/",
+        "deploy//",
+        "./deploy/",
+        "deploy/.",
+        "one/",
+        "caf\u00e9/",
+        "docs/",
+    ],
+)
+def test_repo_file_never_reads_a_folder(secrets, path):
+    """`git ls-tree origin/main -- deploy/` lists the files inside, the secret one first."""
+    e = run_check({"check": "repo_file", "repo": "acme/app", "path": path}, secrets)
+    assert not e.ok and e.text.startswith("Refused") and "swordfish" not in e.text
+
+
+def test_repo_file_reads_a_file_named_the_long_way(secrets):
+    e = run_check({"check": "repo_file", "repo": "acme/app", "path": "./docs/a.md"}, secrets)
+    assert e.ok and "ADMIN is a role" in e.text
+
+
+@pytest.mark.parametrize("path", ["", ".", "deploy/", "caf\u00e9"])
+def test_repo_text_filters_by_the_real_file_name(secrets, path):
+    req = {"check": "repo_text", "repo": "acme/app", "text": "ADMIN", "path": path}
+    e = run_check(req, secrets)
+    assert e.ok and "swordfish" not in e.text
+    assert ("docs/a.md:1:ADMIN is a role" in e.text) == (path in ("", "."))
+
+
 @pytest.mark.parametrize(
     "req",
     [

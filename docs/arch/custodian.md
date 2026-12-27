@@ -3,7 +3,7 @@ card: arch-card:techne-custodian
 updated: 2026-12-27
 anchor: techne/core/custodian.py sha=25cad6fb522cf8404c52cb8fe0cc16ad4e6b3b94
 anchor: techne/core/revise.py sha=4428aacdcbae59b1d57fae9836e92ebc6aa6f8bb
-anchor: techne/core/revise_checks.py sha=2b47e15f610a0b9ea797e3df07efff093fc2b188
+anchor: techne/core/revise_checks.py sha=1669022daa42601ee5d35f786e4d73e531ab31e8
 anchor: techne/core/revise_pairs.py sha=e92d0b6cc17aa585230f70d3f2b0ff34652129e7
 anchor: techne/core/revise_run.py sha=8b73a2abdca3f2fff6f94020133f601d77b031db
 ---
@@ -59,7 +59,7 @@ MEASURED, so nobody re-derives it (2026-08-21). TEST AGAINST THE INFERENCE HOST,
 - With `timeout_seconds: 60` (against the slow local model) the run terminated at 63.7s, exited 1, and recorded `error — APIConnectionError … Timeout` where before it would have hung indefinitely. THE TIMEOUT DEFECT IS UNAFFECTED BY THE RETRACTION ABOVE: it is about a hung call not being an exception, which is true at any latency — the slow host only made it visible.
 - With a 900s timeout the same rail completed end-to-end: `emitted 1, answered 1, failed 0`, verdicts `supersede=3, noop=2`, marker `ok — answered 1/1`, and the 5 written rows carry `model_used='ollama/llama3.2'` rather than 'agent-assisted'.
 THE `revise` JOB (`custodian revise`) — NOT A RAIL, BUT IT SHARES THE MARKER. A rail is one prompt and one ingest per item; this needs two models with lookups between them: new rows → `revise_pairs` (no model, 20 older rows each) → screen (cheap model) → waiting list → plan (cheap model picks lookups) → `revise_checks` → judge (better model) → `knowledge_candidates` (origin `revise`) + a note. Config is its own `revise` block; unbound until both models are set, with no fallback to `Config.model`.
-- **THE MODEL NEVER GETS A COMMAND.** It fills in one of six lookup shapes. Repos and hosts are names resolved through config, everything else is a literal argument, no local shell runs, and secret-looking paths are refused after symlinks are resolved. A new lookup goes in `_CHECKS` and `MENU` together, with a refusal test.
+- **THE MODEL NEVER GETS A COMMAND.** It fills in one of six lookup shapes. Repos and hosts are names resolved through config, everything else is a literal argument, no local shell runs, and secret-looking paths are refused after symlinks are resolved. In a repo the test is on the path git RETURNS: a folder path lists the files inside it, secret ones included. A new lookup goes in `_CHECKS` and `MENU` together, with a refusal test.
 - **"NOT FOUND" IS AN ANSWER, "COULD NOT LOOK" IS NOT.** `Evidence.ok` separates them, and only answered lookups count as proof.
 - **NOTHING IS LEFT OUT SILENTLY.** A row goes on the retry list before it is read and leaves once it has been; unjudged pairs stay on the waiting list; both are counted in the note. Dropped after three nights, also counted.
 - **FAILURES ARE COUNTED PER STEP.** One shared counter let a dead judge model run to the end, because the working plan calls between kept resetting it. A reading or judging step that was tried and never answered is an error too, however few calls it had: a quiet night never reaches three in a row.
