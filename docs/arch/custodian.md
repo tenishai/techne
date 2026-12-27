@@ -65,7 +65,7 @@ THE `revise` JOB (`custodian revise`) — NOT A RAIL, BUT IT SHARES THE MARKER. 
 - **FAILURES ARE COUNTED PER STEP.** One shared counter let a dead judge model run to the end, because the working plan calls between kept resetting it.
 - **THE OLD TEXT IS KEPT WHOLE** under the correction. No model rewrites a fact.
 - **MEASURED 2026-12 on a private test set:** a small model screened as well as a large one, and was not good enough to judge (it wanted to change facts that still held). Its replies include its own thinking, and the rails' 4,096-token limit would have cut off 36 of 191, hence `llm_max_tokens`.
-CONSUMERS: `techne custodian run|status|revise` (cli.py); `checks.check_model_bound_rails` (subsystem `custodian`, one CheckResult per rail plus `reflect`).
+CONSUMERS: `techne custodian run|status|revise` (cli.py); `checks.check_model_bound_rails` (subsystem `custodian`, one CheckResult per rail plus `reflect` and `revise`).
 FAIL-MODES: unbound → runs nothing, exit 0, no marker (correct, not a failure). Bound + answered-zero-of-N → exit 1 so a scheduler whose only signal is exit status can tell it did nothing.
 TESTING: tests/test_custodian.py. Guards mutated and killed, plus all 18 producer-label forwards mutated line-by-line. TWO LESSONS WORTH MORE THAN THE TESTS:
   1. THE TIMEOUT GAP WAS INVISIBLE TO MUTATION AND TO THE SUITE. 9/9 guard mutants died and told us nothing; a call that never returns is not an exception, so no assertion in the harness could observe it. Running the real CLI against a real model found it in one command.

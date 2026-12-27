@@ -305,6 +305,7 @@ revise:
   judge_model: openai/better-model    # gives the verdict on what the screen flags
   max_new_facts: 60                   # new facts read per run; the rest wait
   max_judged: 18                      # new facts judged per run; this bounds the cost
+  timeout_seconds: 180                # limit for each model call
   repos:                              # what the source checks may look at
     acme/app: ~/src/app               #   name -> local clone; "owner/repo" allows GitHub too
   hosts:
@@ -314,7 +315,7 @@ revise:
 ```
 
 **What it changes.** Nothing by itself. Corrections wait as candidates (`techne reflect review`),
-with the old text kept. The note in `~/.techne/reports` starts with what needs you.
+with the old text kept. The note in `reports/` under your data directory (`~/.techne` by default) starts with what needs you.
 
 **What it can look at.** Only the repos, hosts and folders you list. The model picks lookups from
 a fixed list and techne runs them, read-only; it never gets a shell. Paths that look like they
