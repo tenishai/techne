@@ -54,6 +54,8 @@ def test_repo_text_reads_the_main_branch(allowed):
 def test_repo_text_does_not_show_lines_from_secret_files(allowed):
     e = run_check({"check": "repo_text", "repo": "acme/app", "text": "port ="}, allowed)
     assert e.ok and ".env" not in e.text
+    # Nor how many there are.
+    assert int(e.text.split()[0]) == len(e.text.splitlines()) - 1
 
 
 def test_repo_file_shows_the_lines_around_a_match(allowed):

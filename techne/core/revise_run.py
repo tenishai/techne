@@ -71,6 +71,7 @@ class _Caller:
 
     def __init__(self) -> None:
         self.calls = {"screen": 0, "plan": 0, "judge": 0}
+        self.answered = dict.fromkeys(self.calls, 0)
         self.failed = 0
         self.first_error = ""
         # Per step: the two models can fail separately.
@@ -93,10 +94,16 @@ class _Caller:
                 continue
             self._in_a_row[step] = 0
             if parsed is not None:
+                self.answered[step] += 1
                 return parsed
             self._note(f"{step}: unreadable reply")
         self.failed += 1
         return None
+
+    def dead_step(self) -> str:
+        """The reading or judging step that was tried and never answered, if there is one."""
+        steps = ("screen", "judge")
+        return next((s for s in steps if self.calls[s] and not self.answered[s]), "")
 
     def _note(self, error: str) -> None:
         self.first_error = self.first_error or redact_credentials(error)
@@ -431,6 +438,9 @@ def run_revise(config, *, screen=None, judge=None) -> dict:
             if state["waiting"]:
                 stale = refresh_repos(allowed)
             _judge_all(conn, config, state, caller, screen, judge, allowed, judged)
+            # A quiet night has too few calls to reach the limit in `ask`.
+            if step := caller.dead_step():
+                error = f"No {step} call got a usable answer. {caller.first_error}"
         except _Stopped:
             error = f"Stopped after {_GIVE_UP_AFTER} failed calls in a row. {caller.first_error}"
         except Exception as e:  # noqa: BLE001 - unattended: record it, never vanish

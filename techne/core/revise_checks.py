@@ -141,9 +141,10 @@ def _repo_text(req: dict, allowed: Allowed) -> tuple[str, str]:
     rows = [r.split(":", 1)[1] for r in found if ":" in r]
     shown = [r for r in rows if not _is_secret(r.split(":", 1)[0])]
     where = f"{name} at origin/main" + (f", {path}" if path else "")
-    if not rows:
-        return where, f"Not found: {text!r}"
-    return where, f"{len(rows)} matching line(s).\n" + "\n".join(r[:300] for r in shown[:12])
+    # Count only what is shown: a count that includes refused files would answer a guess about them.
+    if not shown:
+        return where, f"Not found in the files that may be read: {text!r}"
+    return where, f"{len(shown)} matching line(s).\n" + "\n".join(r[:300] for r in shown[:12])
 
 
 def _repo_file(req: dict, allowed: Allowed) -> tuple[str, str]:

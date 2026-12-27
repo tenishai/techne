@@ -3,9 +3,9 @@ card: arch-card:techne-custodian
 updated: 2026-12-27
 anchor: techne/core/custodian.py sha=25cad6fb522cf8404c52cb8fe0cc16ad4e6b3b94
 anchor: techne/core/revise.py sha=4428aacdcbae59b1d57fae9836e92ebc6aa6f8bb
-anchor: techne/core/revise_checks.py sha=86357709126767426dcef5f63821d45e95cc080c
+anchor: techne/core/revise_checks.py sha=2b47e15f610a0b9ea797e3df07efff093fc2b188
 anchor: techne/core/revise_pairs.py sha=e92d0b6cc17aa585230f70d3f2b0ff34652129e7
-anchor: techne/core/revise_run.py sha=5c71f6ade0c6b3f76ab1cbeabac6e2e6c269149e
+anchor: techne/core/revise_run.py sha=8b73a2abdca3f2fff6f94020133f601d77b031db
 ---
 # custodian — headless emit→ingest rails (techne#555)
 
@@ -62,7 +62,7 @@ THE `revise` JOB (`custodian revise`) — NOT A RAIL, BUT IT SHARES THE MARKER. 
 - **THE MODEL NEVER GETS A COMMAND.** It fills in one of six lookup shapes. Repos and hosts are names resolved through config, everything else is a literal argument, no local shell runs, and secret-looking paths are refused after symlinks are resolved. A new lookup goes in `_CHECKS` and `MENU` together, with a refusal test.
 - **"NOT FOUND" IS AN ANSWER, "COULD NOT LOOK" IS NOT.** `Evidence.ok` separates them, and only answered lookups count as proof.
 - **NOTHING IS LEFT OUT SILENTLY.** A row goes on the retry list before it is read and leaves once it has been; unjudged pairs stay on the waiting list; both are counted in the note. Dropped after three nights, also counted.
-- **FAILURES ARE COUNTED PER STEP.** One shared counter let a dead judge model run to the end, because the working plan calls between kept resetting it.
+- **FAILURES ARE COUNTED PER STEP.** One shared counter let a dead judge model run to the end, because the working plan calls between kept resetting it. A reading or judging step that was tried and never answered is an error too, however few calls it had: a quiet night never reaches three in a row.
 - **THE OLD TEXT IS KEPT WHOLE** under the correction. No model rewrites a fact.
 - **MEASURED 2026-12 on a private test set:** a small model screened as well as a large one, and was not good enough to judge (it wanted to change facts that still held). Its replies include its own thinking, and the rails' 4,096-token limit would have cut off 36 of 191, hence `llm_max_tokens`.
 CONSUMERS: `techne custodian run|status|revise` (cli.py); `checks.check_model_bound_rails` (subsystem `custodian`, one CheckResult per rail plus `reflect` and `revise`).

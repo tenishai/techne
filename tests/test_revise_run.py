@@ -6,7 +6,9 @@ import json
 import re
 
 import pytest
+from click.testing import CliRunner
 
+from techne.cli import custodian_revise
 from techne.config import Config
 from techne.core import revise_run
 from techne.core.database import connect, init_db
@@ -148,6 +150,20 @@ def test_a_dead_endpoint_stops_the_run_and_loses_nothing(cfg, pair):
     r = run_revise(cfg, screen=screen, judge=judge_saying("holds"))
     # `old` had nothing older to be read against, so the first run had already finished it.
     assert r["screened"] == 1 + len(more) and [v["id"] for v in r["holds"]] == [old]
+
+
+@pytest.mark.parametrize("dead", ["screen", "judge"])
+def test_one_fact_and_a_dead_model_is_a_failed_run(cfg, pair, monkeypatch, dead):
+    """Two failed calls are too few to stop the run, and must still reach the exit status."""
+    old, new = pair
+    screen = boom if dead == "screen" else screen_flagging(old)
+    monkeypatch.setattr(cfg.revise, "screen_model", "s")
+    monkeypatch.setattr(cfg.revise, "judge_model", "j")
+    monkeypatch.setattr(revise_run, "_generate_fn", lambda c, m: screen if m == "s" else boom)
+    result = CliRunner().invoke(custodian_revise, [], obj={"config": cfg})
+    assert result.exit_code == 1, result.output
+    assert f"No {dead} call got a usable answer" in result.output
+    assert _doctor(cfg) == "broken"
 
 
 def test_an_unreadable_reply_is_retried_then_dropped_out_loud(cfg, pair):

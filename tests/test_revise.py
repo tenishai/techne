@@ -1,4 +1,4 @@
-"""The screen step of the `revise` rail: what the model is shown, and what is kept of its reply."""
+"""The `revise` prompts (screen, plan, judge): what a model is shown, what is kept of its reply."""
 
 from techne.core.revise import (
     MAX_CHECKS,
