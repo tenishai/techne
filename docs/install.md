@@ -123,7 +123,7 @@ techne is in alpha. It is on PyPI as `tenish-techne` (the PyPI name `techne` bel
 unrelated project); to run it, use the `pipx install` above. The steps below install from a
 clone, for developing techne.
 
-**Requires:** Python 3.11+, git. CI runs the suite on 3.12 and 3.13 for pull requests
+**Requires:** Python 3.11+, git. CI runs the suite on 3.12, 3.13 and 3.14 for pull requests
 and main, and the vector eval on 3.14; 3.11 is supported but not in CI.
 
 Use a virtual environment — required on Debian/Ubuntu (PEP 668), recommended everywhere else.
@@ -158,7 +158,7 @@ helper allows an install unaudited, `watch`/`codex` subcommands are unavailable)
 | Install                 | Enables                                                        | Pulls                                              | Reach for it when |
 |-------------------------|---------------------------------------------------------------|----------------------------------------------------|-------------------|
 | `.`                     | Core: capture, FTS5 recall, threads, knowledge, identity      | `click`, `pyyaml`, `structlog` (lightweight)       | Always — the baseline. |
-| `.[vectors]`            | Semantic (vector) recall alongside FTS                        | `sqlite-vec`, `numpy`, + `model2vec` (py≥3.14) / `fastembed` (py<3.14) | You want similarity search, not just keyword match. |
+| `.[vectors]`            | Semantic (vector) recall alongside FTS                        | `sqlite-vec`, `numpy`, + `fastembed` (not on Python 3.14 on an Intel Mac), + `model2vec` (py≥3.14) | You want similarity search, not just keyword match. |
 | `.[security]`           | `pip-audit` for `shell_guard.audit_install`, a standalone helper techne does not call (nothing in techne runs shell commands through it) | `pip-audit`                                         | You import `techne.security.shell_guard` in your own code and want its CVE audit (fails open without). techne itself does not need it. |
 | `.[watch]`              | `techne watch <dir>` — continuous filesystem-change ingest    | `watchdog`                                          | You want a background daemon ingesting file changes (vs per-session hook capture). |
 | `.[llm]`                | Operator-model path for autonomous/headless reflect/consolidate | `litellm`                                        | Running headless/autonomous loops that can't use the agent's own model. |
@@ -171,7 +171,7 @@ Combine freely — extras compose: `pip install -e ".[vectors,watch,llm]"`. For 
 non-editable install from PyPI, name the extras on the distribution:
 `pipx install "tenish-techne[recommended]"`, or `pipx install "tenish-techne[recommended]==0.22.0"` to pin a release.
 
-**Python 3.14 note:** `fastembed` pulls in `onnxruntime` which has no 3.14 wheel yet. `techne` auto-selects `model2vec` (a numpy-only static embedding backend, no onnxruntime/torch) as the vector backend on 3.14+ instead. FTS5 search works fully on every supported Python (3.11+); vector search works via whichever backend is available.
+**Python 3.14 note:** `techne` auto-selects `model2vec` (a numpy-only static embedding backend, no onnxruntime/torch) on 3.14+ and `fastembed` below it. Both install on 3.14, so `search.embedding_backend: fastembed` works there too, except on an Intel Mac: `onnxruntime`, which `fastembed` needs, has no 3.14 wheel for it. FTS5 search works fully on every supported Python (3.11+); vector search works via whichever backend is available.
 
 **Upgrading an existing `[vectors]` DB to Python 3.14:** switching interpreters swaps the active embedding backend (fastembed/MiniLM-384 → model2vec/potion-256) — the two are not comparable vector spaces, so existing embeddings are dropped on next backfill and semantic search silently degrades to FTS-only until you re-embed. Run `techne vectors status` to check, then `techne vectors backfill` to restore the vector channel.
 
@@ -183,7 +183,7 @@ search:
   embedding_model: ""            # optional; defaults per backend
 ```
 
-`model2vec` works on **every supported Python (3.11+)**, not only 3.14 — the `<3.14` fastembed default exists because `onnxruntime` had no 3.14 wheel, which is a fact about *onnxruntime*, not a judgment that fastembed is better below it. Verified 2026-08-17: `model2vec` 0.9.0 installs and runs on 3.13.
+`model2vec` works on **every supported Python (3.11+)**, not only 3.14 — the `<3.14` fastembed default exists because `onnxruntime` had no 3.14 wheel at the time, which is a fact about *onnxruntime*, not a judgment that fastembed is better below it. Verified 2026-08-17: `model2vec` 0.9.0 installs and runs on 3.13.
 
 **It costs disk, and the difference is large.** Measured 2026-11-23 at `10e5b61` (the 0.19.1 release plus the unreleased changes), each in a fresh `python -m venv` with `pip install ".[recommended]"`, sizes from `du -sm` (MiB) on Linux with uv-managed CPython, with pip's own ~13 MB counted (an earlier run at `d10cf4a` on a `python:3.x-bookworm` image gave 267 MB for fastembed):
 

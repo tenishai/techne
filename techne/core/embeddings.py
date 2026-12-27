@@ -7,9 +7,10 @@ search.py and inference.py import from this neutral module.
 
 Swappable backend (techne#601/#602)
 ------------------------------------
-onnxruntime (a fastembed dependency) ships no Python 3.14 wheel, so fastembed
-vector search is unusable there. model2vec/potion is a numpy-only static
-embedding backend (no onnxruntime, no torch) that DOES install on 3.14. Rather
+model2vec/potion is a numpy-only static embedding backend (no onnxruntime, no
+torch). It was added when onnxruntime (a fastembed dependency) had no Python 3.14
+wheel, and it stays the default there. fastembed installs on 3.14 too now, except
+on Intel Macs, which onnxruntime has no 3.14 wheel for. Rather
 than forking every call site on backend, `EmbeddingBackend` wraps either
 fastembed's `TextEmbedding` or model2vec's `StaticModel` behind one interface:
 
@@ -274,9 +275,9 @@ def _select_backend(config: "Config | None") -> tuple[str, str]:
     Explicit config (`config.search.embedding_backend`) always wins when set.
     AUTO (no override, the common case):
       - model2vec, IF it's importable AND (we're on py>=3.14 OR fastembed isn't
-        importable). This is the 3.14 case (fastembed/onnxruntime literally
-        can't install there) AND the "operator chose to only install model2vec"
-        case on older pythons.
+        importable). On 3.14+ it wins even with fastembed installed, so an index
+        built there keeps its backend. Below 3.14 it is the "operator chose to
+        only install model2vec" case.
       - else fastembed, if importable (pre-3.14 default, unchanged behavior).
       - else raise ImportError — callers already guard this with try/except
         (search.py/inference.py degrade to []/disabled).
@@ -297,18 +298,16 @@ def _select_backend(config: "Config | None") -> tuple[str, str]:
 
     # AUTO selection.
     model2vec_ok = _model2vec_importable()
+    # Before the fastembed probe, which imports fastembed and onnxruntime: every hook
+    # process selects a backend, and on 3.14+ the answer doesn't depend on fastembed.
+    if model2vec_ok and sys.version_info >= (3, 14):
+        return "model2vec", model_override or _DEFAULT_MODEL2VEC_MODEL
     fastembed_ok = _fastembed_importable()
-    py314_plus = sys.version_info >= (3, 14)
-
-    if model2vec_ok and (py314_plus or not fastembed_ok):
+    if model2vec_ok and not fastembed_ok:
         return "model2vec", model_override or _DEFAULT_MODEL2VEC_MODEL
     if fastembed_ok:
         return "fastembed", model_override or _DEFAULT_FASTEMBED_MODEL
-    # model2vec_ok here implies py314_plus was False AND fastembed_ok was True
-    # (else the first branch above would have matched) — but fastembed_ok=True
-    # would have hit the second branch. So reaching here with model2vec_ok=True
-    # is impossible; both `if`s above are exhaustive for any True flag. Only
-    # the neither-importable case falls through.
+    # Only the neither-importable case falls through.
     from techne import install_spec
 
     raise ImportError(

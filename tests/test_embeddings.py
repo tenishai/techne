@@ -2,8 +2,8 @@
 embedding backend (techne#601/#602).
 
 Wrapper-interface tests run against whatever backend is actually importable in
-this environment — on the py3.14 dev venv that's model2vec (fastembed has no
-onnxruntime wheel there), on <3.14 CI it'll typically be fastembed. Tests that
+this environment: model2vec by default on 3.14, fastembed below it and on CI's
+3.14 matrix leg. Tests that
 need a SPECIFIC backend `pytest.importorskip` that backend's real package so
 they skip cleanly rather than fail when it's genuinely absent.
 """
@@ -413,3 +413,16 @@ class TestGetEmbeddingModelSingleton:
             assert embeddings._embedding_model is None
             m = embeddings._get_embedding_model(allow_download=True)
             assert m is sentinel
+
+
+def test_auto_on_314_never_probes_fastembed(monkeypatch):
+    """The fastembed probe imports onnxruntime, and every hook process selects a
+    backend. On 3.14+ with model2vec installed the answer doesn't depend on it."""
+
+    def probe():
+        raise AssertionError("AUTO probed fastembed on 3.14 with model2vec installed")
+
+    monkeypatch.setattr(embeddings.sys, "version_info", (3, 14, 0))
+    monkeypatch.setattr(embeddings, "_model2vec_importable", lambda: True)
+    monkeypatch.setattr(embeddings, "_fastembed_importable", probe)
+    assert embeddings._select_backend(None) == ("model2vec", embeddings._DEFAULT_MODEL2VEC_MODEL)

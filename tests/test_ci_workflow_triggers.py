@@ -185,16 +185,16 @@ def _matrix_versions(job: str) -> str | list:
     return yaml.safe_load(WORKFLOW.read_text())["jobs"][job]["strategy"]["matrix"]["python-version"]
 
 
-def test_every_event_runs_test_on_312_and_313():
+def test_every_event_runs_test_on_312_313_and_314():
     """PRs ran 3.12 only from issue 1233 (CPU load on the self-hosted runners) and
     then to save billed hosted minutes while the repo was private. Standard hosted
     runners are free on public repos, so PRs, main pushes and workflow_dispatch all
-    run both, and a 3.13-only break is caught on the PR."""
-    assert _matrix_versions("test") == ["3.12", "3.13"]
+    run all three, and a break on one version is caught on the PR."""
+    assert _matrix_versions("test") == ["3.12", "3.13", "3.14"]
 
 
 def test_the_test_matrix_does_not_depend_on_the_event_or_where_the_pr_came_from():
-    """A plain list, with no expression: a fork PR gets the same two legs as any
+    """A plain list, with no expression: a fork PR gets the same legs as any
     other run. No job-level `if:` or second job can give it a different set: that is
     pinned by the fork-exclusion test further down."""
     m = str(_matrix_versions("test"))
@@ -298,23 +298,23 @@ def test_eval_vec_keeps_force_download_False():
 def test_each_leg_prefetches_the_backend_ITS_python_actually_gets():
     """THE ONE THAT COST A RED BUILD, so it is pinned rather than remembered.
 
-    `[vectors]` is split at the 3.14 boundary (techne#601, pyproject.toml:38/45):
-    fastembed below, model2vec at-or-above, because onnxruntime has no 3.14
-    wheel. The `test` matrix is 3.12/3.13 -> fastembed. `eval-vec` pins 3.14 ->
-    model2vec.
+    `[vectors]` installs fastembed, plus model2vec on 3.14, where it is the default
+    (techne#601). The `test` matrix is fastembed on every version: its 3.14 leg
+    uninstalls model2vec. `eval-vec` pins 3.14 -> model2vec.
 
     Copying eval-vec's model2vec pre-fetch into the test leg looked obviously
     right and failed instantly with ModuleNotFoundError, because the resolver had
     installed the OTHER backend. A pre-fetch must name the backend its own
     interpreter gets.
     """
-    test_runs = _run_lines("test").lower()
+    test_runs = [ln.strip() for ln in _run_lines("test").lower().splitlines()]
     evalvec_runs = _run_lines("eval-vec").lower()
 
-    assert "model2vec" not in test_runs, (
-        "the `test` leg (python 3.12/3.13) resolves `[vectors]` to FASTEMBED — "
-        "model2vec is not installed there (pyproject.toml:45 gates it to >=3.14), "
-        "so a model2vec pre-fetch raises ModuleNotFoundError"
+    mentions = [ln for ln in test_runs if "model2vec" in ln]
+    assert mentions == ["uv pip uninstall --python .venv-ci/bin/python model2vec"], (
+        "the `test` legs run FASTEMBED: model2vec is never installed below 3.14 and "
+        "is removed on 3.14, so a model2vec pre-fetch raises ModuleNotFoundError. "
+        f"Only the uninstall may name it, got {mentions}"
     )
     assert "model2vec" in evalvec_runs, (
         "the eval-vec leg pins python 3.14, which gets model2vec; if that changes, "
