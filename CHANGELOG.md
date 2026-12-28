@@ -25,6 +25,8 @@ All notable changes to techne are documented here. Format loosely follows
 
 - **Storing no longer fails with `database is locked` while `techne vectors backfill` runs.** The backfill held the write lock while the model embedded each batch, so on a store with many new rows another process could wait past its 5-second limit. It now takes the lock only to write the finished batch, and it drops a vector whose row was edited while the model ran, so an older text can't replace a newer one.
 
+- **`techne vectors backfill` needs far less memory on long rows.** The `vectors` extra now requires fastembed 0.10.0, which limits how much text it embeds at once. On 142 rows holding 481 KB of text, peak memory fell from 1,290 MB with fastembed 0.9.1 to about 300 MB. An agent limited to 1 GB could be killed by that peak at every start (tenishai/daedalus#352). The default model's vectors are identical in both versions, so an existing index needs no re-embed.
+
 ## [0.22.0] — 2026-12-24
 
 ### Upgrading
