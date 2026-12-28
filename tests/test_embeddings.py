@@ -450,9 +450,10 @@ class TestDefaultBackendEnv:
         )
 
     @pytest.mark.parametrize("env", ["", "  ", "torch"])
-    def test_empty_or_unknown_env_leaves_auto(self, monkeypatch, env):
+    def test_empty_or_unknown_env_leaves_auto(self, monkeypatch, caplog, env):
         assert self._select(monkeypatch, env, (3, 14))[0] == "model2vec"
         assert self._select(monkeypatch, env, (3, 12))[0] == "fastembed"
+        assert ("is not a backend" in caplog.text) == (env == "torch")
 
 
 def test_auto_on_314_never_probes_fastembed(monkeypatch):
