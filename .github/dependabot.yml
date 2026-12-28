@@ -1,4 +1,4 @@
-# Dependabot version updates. Grouped so a week's bumps land as one PR, not
+# Dependabot version updates. Grouped so one run's bumps land as one PR, not
 # one per package; every PR runs the full CI matrix on GitHub-hosted runners and
 # billed minutes are the cost (techne#424/#461), so N near-identical runs are
 # not wanted.
@@ -16,5 +16,17 @@ updates:
       interval: "weekly"
     groups:
       github-actions:
+        patterns:
+          - "*"
+  # The shared base image in the Dockerfile, by digest. Monthly, the
+  # schedule planned for every service that moves to it, because services share its layers
+  # only while they pin the same build. `ci` doesn't build the
+  # image; the dry run before a tag does (docs/releasing.md step 6).
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    groups:
+      docker:
         patterns:
           - "*"

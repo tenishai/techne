@@ -85,6 +85,20 @@ about 10 minutes). `release.yml` refuses a tag whose commit has not passed `ci`;
 happens, leave the tag where it is and re-run it once `ci` is green with
 `gh workflow run release.yml --ref vX.Y.Z`.
 
+Then dry-run the image on main, the same day you tag, and tag only if it passes:
+
+```sh
+gh workflow run release.yml --ref main
+gh run list --workflow release.yml --limit 1
+```
+
+It builds and scans the image and publishes nothing. No pull request does this, so it is also
+the first build of a base bumped since the last release. If the scan fails on an OS package, set the
+digest in the `Dockerfile` to the one `ghcr.io/tenishai/tenish-base:py314` has now, merge
+that, and start this step again. If `py314` doesn't have the fix yet, run the `images`
+workflow in tenishai/tenish-base first. Don't skip this: once the tag is pushed, PyPI has the version
+and the tag's base can't change, so the version would have no image.
+
 ```sh
 git tag -a vX.Y.Z -m "techne vX.Y.Z — <one line>"
 git push origin vX.Y.Z
@@ -177,8 +191,9 @@ gh run list --workflow release.yml --limit 1
 gh release view vX.Y.Z --json body --jq .body | grep -c "ghcr.io/tenishai/techne@sha256:"
 ```
 
-A failed run publishes nothing; fix the cause and re-run it from the tag with
-`gh workflow run release.yml --ref vX.Y.Z`. If the Release did not exist yet when the run
+A failed run publishes nothing. If the cause is outside the code (a registry outage), re-run
+it from the tag with `gh workflow run release.yml --ref vX.Y.Z`. If the scan failed, a re-run
+builds the same base and fails again: fix it on main and release a new version. If the Release did not exist yet when the run
 finished, the digest line is in the run's summary and a warning; add it to the Release with
 `gh release edit`.
 
