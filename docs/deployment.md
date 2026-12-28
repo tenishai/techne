@@ -359,7 +359,7 @@ have already ruled out — so diagnose from whether you got counts, not from the
 If you did not get counts: `techne vectors status` reports whether a backend resolved, and
 re-running `techne vectors backfill` somewhere the model cache can be fetched fixes the
 cold-cache case — the bare command downloads by default (`allow_download=not no_download`),
-and only the SessionStart hook passes `--no-download`.
+and only the SessionStart hook and the container image's entrypoint pass `--no-download`.
 
 > **Agent: raise this unprompted.**
 >

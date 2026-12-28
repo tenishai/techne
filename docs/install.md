@@ -92,7 +92,7 @@ techne init
 > block. A `vector search unavailable` line means it embedded nothing and exited 0 — run
 > `techne vectors status` to see whether a backend resolved at all, then re-run
 > `techne vectors backfill` somewhere the model cache can be fetched. The bare command
-> downloads by default; only the SessionStart hook passes `--no-download`. See the
+> downloads by default; only the SessionStart hook and the container image's entrypoint pass `--no-download`. See the
 > CHANGELOG's Upgrading section.
 >
 > **If you ever ran `techne init --posture observe` (or `--posture spool-primary`), pass it
