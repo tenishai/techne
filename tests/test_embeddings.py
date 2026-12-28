@@ -212,7 +212,7 @@ class TestModel2VecAllowDownloadFalse:
 
 # ---------------------------------------------------------------------------
 # fastembed path — real package required; skip cleanly when absent (e.g. on
-# this py3.14 venv, where fastembed has no onnxruntime wheel).
+# Python 3.14 on an Intel Mac, where onnxruntime has no wheel).
 # ---------------------------------------------------------------------------
 
 
@@ -311,8 +311,7 @@ class TestSelectBackend:
         assert model == embeddings._DEFAULT_FASTEMBED_MODEL
 
     def test_auto_falls_back_to_fastembed_on_314_if_model2vec_missing(self):
-        """Pathological but must degrade sanely: model2vec absent, fastembed
-        somehow present on 3.14 (e.g. an onnxruntime wheel eventually ships)."""
+        """model2vec uninstalled on 3.14, fastembed present: CI's 3.14 test leg."""
         backend, model = self._select(
             model2vec_ok=False, fastembed_ok=True, py_version=(3, 14, 0, "final", 0)
         )

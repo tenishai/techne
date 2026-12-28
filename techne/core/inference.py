@@ -122,8 +122,8 @@ def _get_prototype_embeddings(
         return cached
 
     # techne#601/#602: was a bare `from fastembed import TextEmbedding` probe —
-    # that's wrong on py3.14 (fastembed/onnxruntime can't install there) even
-    # when model2vec IS available. backend_available() checks both.
+    # that's wrong where only model2vec is installed (py3.14 on an Intel Mac, or
+    # a model2vec-only install). backend_available() checks both.
     from techne.core.embeddings import backend_available
 
     if not backend_available():
@@ -203,8 +203,8 @@ def infer(
         return InferenceResult()
 
     # techne#601/#602: was a bare `from fastembed import TextEmbedding` probe —
-    # that's wrong on py3.14 (fastembed/onnxruntime can't install there) even
-    # when model2vec IS available. backend_available() checks both.
+    # that's wrong where only model2vec is installed (py3.14 on an Intel Mac, or
+    # a model2vec-only install). backend_available() checks both.
     from techne.core.embeddings import _get_embedding_model, backend_available
 
     try:
