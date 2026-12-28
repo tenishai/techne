@@ -26,7 +26,7 @@
 #     -v /some/host/path:/data/techne \
 #     techne
 
-# The base tenish services share (tenishai/tenish-base): Python 3.14 and current Debian
+# The base tenish services are moving to (tenishai/tenish-base): Python 3.14 and current Debian
 # patches, rebuilt every Monday. It carries the patches, so nothing is upgraded here;
 # Dependabot bumps the digest every month. Before a tag, docs/releasing.md step 6 scans
 # the image; if an OS package has a fix by then, bump the digest by hand. After the tag it

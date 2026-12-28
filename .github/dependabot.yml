@@ -18,8 +18,9 @@ updates:
       github-actions:
         patterns:
           - "*"
-  # The shared base image in the Dockerfile, by digest. Monthly, like the other services
-  # on it: they share its layers only while they pin the same build. `ci` doesn't build the
+  # The shared base image in the Dockerfile, by digest. Monthly, the
+  # schedule planned for every service that moves to it, because services share its layers
+  # only while they pin the same build. `ci` doesn't build the
   # image; the dry run before a tag does (docs/releasing.md step 6).
   - package-ecosystem: "docker"
     directory: "/"
