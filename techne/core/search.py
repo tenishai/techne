@@ -3006,33 +3006,36 @@ def backfill_vectors(
                 ).fetchall()
                 if not rows:
                     break
-                ids, texts = zip(*rows)
-                placeholders = ",".join("?" * len(ids))
                 # Embed BEFORE the first write. The write lock is held from that write
                 # to the commit, and embedding a batch takes long enough that holding
                 # the lock across it made another process's store fail with "database
                 # is locked" (issue 1483).
-                embeddings = np.stack(list(model.embed(list(texts))))
-                # A re-embedded (vec_stale) row is already present in vec_tbl; vec0
-                # rejects a duplicate rowid, so clear any existing entry for these
-                # ids before inserting. No-op for never-embedded rows. (techne#382)
-                conn.execute(f"DELETE FROM {vec_tbl} WHERE rowid IN ({placeholders})", ids)
-                for row_id, emb in zip(ids, embeddings):
+                embeddings = np.stack(list(model.embed([text for _, text in rows])))
+                written = 0
+                for (row_id, text), emb in zip(rows, embeddings):
+                    # Write a knowledge vector only while the row still holds the text
+                    # that was embedded, and clear its vec_stale flag then (techne#382).
+                    # Otherwise the row was edited during the embed: it is still stale
+                    # and a later pass takes it, or another backfill has already
+                    # embedded the new text, which this older vector must not replace.
+                    if (
+                        tbl == "knowledge"
+                        and not conn.execute(
+                            "UPDATE knowledge SET vec_stale = 0 WHERE id = ? AND content = ?",
+                            (row_id, text),
+                        ).rowcount
+                    ):
+                        continue
+                    # vec0 rejects a duplicate rowid, and a re-embedded row is already
+                    # present. No-op for a never-embedded row.
+                    conn.execute(f"DELETE FROM {vec_tbl} WHERE rowid = ?", (row_id,))
                     conn.execute(
                         f"INSERT INTO {vec_tbl}(rowid, embedding) VALUES (?, ?)",
                         (row_id, emb.astype("float32").tobytes()),
                     )
-                if tbl == "knowledge":
-                    # Embedding now matches content — clear the staleness flag so the
-                    # row drops out of the re-embed set (loop-termination). techne#382
-                    # Only if the content is still what was embedded: a row edited
-                    # during the embed stays stale, and the next pass takes it.
-                    conn.executemany(
-                        "UPDATE knowledge SET vec_stale = 0 WHERE id = ? AND content = ?",
-                        rows,
-                    )
+                    written += 1
                 conn.commit()
-                counts[tbl] += len(rows)
+                counts[tbl] += written
 
         from techne.core.extension_state import clear_state, get_state
         from techne.core.vector_status import _unembedded_count

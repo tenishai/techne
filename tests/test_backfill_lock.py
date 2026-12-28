@@ -100,3 +100,33 @@ def test_a_row_edited_while_it_is_embedded_is_embedded_again(monkeypatch, db_pat
     finally:
         conn.close()
     assert stale[0] == 0
+
+
+def test_an_older_backfill_does_not_replace_a_newer_ones_vector(monkeypatch, db_path):
+    """Two backfills overlap: the row is edited while the first one embeds it, and the
+    second embeds the new text and finishes before the first writes."""
+    row_id = store(db_path, "before", type="fact", confidence="high")
+    second = []
+
+    def edit_then_run_a_second_backfill(texts):
+        if "before" in texts and not second:
+            _write_now(
+                db_path,
+                "UPDATE knowledge SET content = 'after the edit', vec_stale = 1 WHERE id = ?",
+                (row_id,),
+            )
+            second.append(search.backfill_vectors(db_path, batch_size=2))
+
+    _backfill(monkeypatch, db_path, during=edit_then_run_a_second_backfill)
+
+    assert second and second[0]["knowledge"] == 1
+    conn = connect(db_path)
+    try:
+        conn.enable_load_extension(True)
+        sqlite_vec.load(conn)
+        blob = conn.execute(
+            "SELECT embedding FROM knowledge_vec WHERE rowid = ?", (row_id,)
+        ).fetchone()[0]
+    finally:
+        conn.close()
+    assert np.frombuffer(blob, dtype="float32")[0] == len("after the edit")

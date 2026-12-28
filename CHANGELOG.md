@@ -23,7 +23,7 @@ All notable changes to techne are documented here. Format loosely follows
 
 - **Two `techne vectors backfill` runs that start together on a new store no longer fail.** Both tried to create the same index table, and the second stopped with `table knowledge_vec already exists`. Nothing was lost, but its rows waited for the next run.
 
-- **Storing no longer fails with `database is locked` while `techne vectors backfill` runs.** The backfill held the write lock while the model embedded each batch, so on a store with many new rows another process could wait past its 5-second limit. It now takes the lock only to write the finished batch.
+- **Storing no longer fails with `database is locked` while `techne vectors backfill` runs.** The backfill held the write lock while the model embedded each batch, so on a store with many new rows another process could wait past its 5-second limit. It now takes the lock only to write the finished batch, and it drops a vector whose row was edited while the model ran, so an older text can't replace a newer one.
 
 ## [0.22.0] — 2026-12-24
 
