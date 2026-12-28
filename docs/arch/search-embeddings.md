@@ -1,6 +1,6 @@
 ---
 card: arch-card:techne-search-embeddings
-updated: 2026-12-27
+updated: 2026-12-28
 anchor: techne/core/embeddings.py sha=2cb14d28b13bd0c2340cdb21ee34798178237dbd
 anchor: techne/core/static_direct.py sha=a70c7baba16383dae6c588849f7abc9cc1058698
 anchor: techne/core/search.py sha=0784d8831fd98651178fe7dd4b5d9db98b4fc6ab
