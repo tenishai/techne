@@ -17,6 +17,10 @@ All notable changes to techne are documented here. Format loosely follows
 
 - **The `vectors` extra installs fastembed on Python 3.14 too, except on Macs.** onnxruntime, which fastembed needs, now has 3.14 wheels, but none for Intel Macs or for macOS before 14. The default backend there is still model2vec, so an existing index needs no re-embed; set `search.embedding_backend: fastembed` to use fastembed.
 
+### Fixed
+
+- **Search by meaning works in the container image.** The image had no embedding model and nothing gave stored rows their vectors, so recall in a container matched words only. The model is now in the image, and each container start embeds the rows that have none, including rows stored with an earlier image.
+
 ## [0.22.0] — 2026-12-24
 
 ### Upgrading

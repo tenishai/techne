@@ -5,7 +5,8 @@
 #
 # Passes when the image runs on ARCH (uname -m, if given), `techne --version`
 # reports VERSION, and the MCP server, the image's entrypoint, answers a JSON-RPC
-# `initialize` on stdin with serverInfo.name "techne". Exits non-zero, with an
+# `initialize` on stdin with serverInfo.name "techne", and the embedding model loads
+# with no network. Exits non-zero, with an
 # ::error:: line for Actions, on the first check that fails.
 set -euo pipefail
 
@@ -35,3 +36,10 @@ reply="$(printf '%s\n' "$init" | docker run -i --rm "$image" | head -n 1)"
 name="$(printf '%s' "$reply" | jq -r '.result.serverInfo.name // empty' 2>/dev/null || true)"
 [ "$name" = techne ] || fail "MCP initialize got no techne serverInfo; reply: ${reply:0:300}"
 echo "MCP initialize answered by $(printf '%s' "$reply" | jq -c .result.serverInfo)"
+
+# --network none: a model that is not in the image must fail here, not be downloaded.
+docker run --rm --network none --entrypoint python "$image" -c '
+from techne.core.embeddings import _get_embedding_model
+vec = next(iter(_get_embedding_model(allow_download=False).embed(["check"])))
+print(f"embedding model loads offline, {len(vec)} dimensions")
+' || fail "the embedding model does not load without a network"

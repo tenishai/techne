@@ -26,6 +26,15 @@
 #     -v /some/host/path:/data/techne \
 #     techne
 
+# The embedding model, in its own stage so that a release which changes only techne
+# reuses this layer, and built once because the files are the same on every architecture.
+# Nothing downloads the model at recall time, so without it search matches words only.
+# The model is the fastembed default in techne/core/embeddings.py; scripts/check-image.sh
+# loads it with no network and fails if the two drift apart.
+FROM --platform=$BUILDPLATFORM ghcr.io/tenishai/tenish-base:py314@sha256:97bf834cd3e98c31ba0d55ce902f133353bf6615f965941f8979f9ee52ed396c AS model
+RUN pip install --no-cache-dir fastembed \
+    && python -c "from fastembed import TextEmbedding; TextEmbedding('sentence-transformers/all-MiniLM-L6-v2', cache_dir='/model')"
+
 # The base tenish services are moving to (tenishai/tenish-base): Python 3.14 and current Debian
 # patches, rebuilt every Monday. It carries the patches, so nothing is upgraded here;
 # Dependabot bumps the digest every month. Before a tag, docs/releasing.md step 6 scans
@@ -34,6 +43,8 @@
 FROM ghcr.io/tenishai/tenish-base:py314@sha256:97bf834cd3e98c31ba0d55ce902f133353bf6615f965941f8979f9ee52ed396c
 
 WORKDIR /app
+
+COPY --from=model --link /model /root/.cache/fastembed
 
 # Copy repo and install as editable so running code == repo HEAD
 COPY . .
@@ -50,4 +61,4 @@ ENV TECHNE_DEFAULT_EMBEDDING_BACKEND=fastembed
 VOLUME ["/root/.techne"]
 
 # stdio MCP server — receives JSON-RPC on stdin, responds on stdout
-ENTRYPOINT ["python", "-m", "techne.mcp_server"]
+ENTRYPOINT ["/app/scripts/docker-entrypoint.sh"]

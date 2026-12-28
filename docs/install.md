@@ -223,5 +223,10 @@ docker run --rm -v techne-home:/root/.techne --entrypoint techne \
   ghcr.io/tenishai/techne:v0.22.0 architect search "memory"
 ```
 
+The image includes the fastembed model, so search by meaning needs no download. Each time
+the container starts it embeds the rows that have no vectors yet, in the background, so a
+new row is found by meaning from the next start and by its words at once. Images up to
+0.22.0 did neither; the first start of a newer one catches up on their rows.
+
 The image registers no hooks. Capture and per-turn recall need techne installed where
 Claude Code runs (the `pipx` path above).
