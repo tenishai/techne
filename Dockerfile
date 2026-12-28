@@ -28,9 +28,10 @@
 
 # The base tenish services share (tenishai/tenish-base): Python 3.14 and current Debian
 # patches, rebuilt every Monday. It carries the patches, so nothing is upgraded here;
-# Dependabot bumps the digest every month. If release.yml's scan (high or critical with
-# a fix) finds an OS package before then, bump the digest by hand.
-FROM ghcr.io/tenishai/tenish-base:py314@sha256:45ba85da880ef4a0ebe541878f39f47b8c62f7f9b9aaa41480eea2fdb6ad1738
+# Dependabot bumps the digest every month. Before a tag, docs/releasing.md step 6 scans
+# the image; if an OS package has a fix by then, bump the digest by hand. After the tag it
+# is too late: a rebuild gets the same base, so the fix needs a new version.
+FROM ghcr.io/tenishai/tenish-base:py314@sha256:97bf834cd3e98c31ba0d55ce902f133353bf6615f965941f8979f9ee52ed396c
 
 WORKDIR /app
 
