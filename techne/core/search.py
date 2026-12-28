@@ -2899,8 +2899,9 @@ def backfill_vectors(
             # found nothing to do, which is the same absent-vs-empty collapse the
             # ABSENCE of the key exists to avoid.
             sweep_errors += 1
-    if swept:
-        conn.commit()
+    # Even when nothing was swept: a DELETE that matches no row still takes the write
+    # lock, and the model loads next.
+    conn.commit()
     counts = {"orphans_swept": swept, "sweep_errors": sweep_errors}
 
     if not have_backend:
@@ -2976,8 +2977,9 @@ def backfill_vectors(
             # package writes — which is the durable lesson: check
             # platforms/claude_code/hooks.py, not just the import graph, before claiming
             # anything about who calls this in production.
-            if tbl == "knowledge" and _purge_superseded_knowledge_vec(conn):
-                conn.commit()
+            if tbl == "knowledge":
+                _purge_superseded_knowledge_vec(conn)
+                conn.commit()  # matched or not: see the orphan sweep above
             id_col = "rowid" if tbl == "threads" else "id"
             extra_where = " AND t.superseded_by IS NULL" if tbl == "knowledge" else ""
             # techne#382: a knowledge row edited in place carries vec_stale=1, so
@@ -3006,11 +3008,15 @@ def backfill_vectors(
                     break
                 ids, texts = zip(*rows)
                 placeholders = ",".join("?" * len(ids))
+                # Embed BEFORE the first write. The write lock is held from that write
+                # to the commit, and embedding a batch takes long enough that holding
+                # the lock across it made another process's store fail with "database
+                # is locked" (issue 1483).
+                embeddings = np.stack(list(model.embed(list(texts))))
                 # A re-embedded (vec_stale) row is already present in vec_tbl; vec0
                 # rejects a duplicate rowid, so clear any existing entry for these
                 # ids before inserting. No-op for never-embedded rows. (techne#382)
                 conn.execute(f"DELETE FROM {vec_tbl} WHERE rowid IN ({placeholders})", ids)
-                embeddings = np.stack(list(model.embed(list(texts))))
                 for row_id, emb in zip(ids, embeddings):
                     conn.execute(
                         f"INSERT INTO {vec_tbl}(rowid, embedding) VALUES (?, ?)",
@@ -3019,9 +3025,11 @@ def backfill_vectors(
                 if tbl == "knowledge":
                     # Embedding now matches content — clear the staleness flag so the
                     # row drops out of the re-embed set (loop-termination). techne#382
-                    conn.execute(
-                        f"UPDATE knowledge SET vec_stale = 0 WHERE id IN ({placeholders})",
-                        ids,
+                    # Only if the content is still what was embedded: a row edited
+                    # during the embed stays stale, and the next pass takes it.
+                    conn.executemany(
+                        "UPDATE knowledge SET vec_stale = 0 WHERE id = ? AND content = ?",
+                        rows,
                     )
                 conn.commit()
                 counts[tbl] += len(rows)
@@ -3124,16 +3132,15 @@ def _ensure_vec_table(conn: sqlite3.Connection, name: str, dim: int):
     # site so a future caller can't smuggle in arbitrary identifiers.
     if name not in _VEC_TABLE_NAMES:
         raise ValueError(f"unknown vec table {name!r}; expected one of {sorted(_VEC_TABLE_NAMES)}")
-    exists = conn.execute(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name=?", (name,)
-    ).fetchone()
-    if not exists:
-        # dim comes from the active EmbeddingBackend (was hardcoded 384 for
-        # fastembed/MiniLM pre-#601) — vec0's column width must match whatever
-        # backend is about to write into it, see _ensure_vec_backend_identity
-        # for what happens when the active backend's dim changes after tables
-        # already exist at the old width.
-        conn.execute(f"CREATE VIRTUAL TABLE {name} USING vec0(embedding float[{dim}])")
+    # dim comes from the active EmbeddingBackend (was hardcoded 384 for
+    # fastembed/MiniLM pre-#601) — vec0's column width must match whatever
+    # backend is about to write into it, see _ensure_vec_backend_identity
+    # for what happens when the active backend's dim changes after tables
+    # already exist at the old width.
+    # IF NOT EXISTS, not a SELECT first: two backfills starting together (two
+    # sessions, or two containers on one volume) both saw no table, and the second
+    # CREATE raised.
+    conn.execute(f"CREATE VIRTUAL TABLE IF NOT EXISTS {name} USING vec0(embedding float[{dim}])")
 
 
 #: extension_state row marking a backend-swap re-embed in progress (techne#1049).

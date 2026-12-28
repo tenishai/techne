@@ -21,6 +21,10 @@ All notable changes to techne are documented here. Format loosely follows
 
 - **Search by meaning works in the container image.** The image had no embedding model and nothing gave stored rows their vectors, so recall in a container matched words only. The model is now in the image, and each container start embeds the rows that have none, including rows stored with an earlier image.
 
+- **Two `techne vectors backfill` runs that start together on a new store no longer fail.** Both tried to create the same index table, and the second stopped with `table knowledge_vec already exists`. Nothing was lost, but its rows waited for the next run.
+
+- **Storing no longer fails with `database is locked` while `techne vectors backfill` runs.** The backfill held the write lock while the model embedded each batch, so on a store with many new rows another process could wait past its 5-second limit. It now takes the lock only to write the finished batch.
+
 ## [0.22.0] — 2026-12-24
 
 ### Upgrading
