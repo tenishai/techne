@@ -185,6 +185,8 @@ search:
   embedding_model: ""            # optional; defaults per backend
 ```
 
+An image or service can set `TECHNE_DEFAULT_EMBEDDING_BACKEND` to `fastembed` or `model2vec` instead. It replaces auto-selection, and a value in `config.yaml` still wins over it. techne's own container image sets it to `fastembed`.
+
 `model2vec` works on **every supported Python (3.11+)**, not only 3.14 — the `<3.14` fastembed default exists because `onnxruntime` had no 3.14 wheel at the time, which is a fact about *onnxruntime*, not a judgment that fastembed is better below it. Verified 2026-08-17: `model2vec` 0.9.0 installs and runs on 3.13.
 
 **It costs disk, and the difference is large.** Measured 2026-11-23 at `10e5b61` (the 0.19.1 release plus the unreleased changes), each in a fresh `python -m venv` with `pip install ".[recommended]"`, sizes from `du -sm` (MiB) on Linux with uv-managed CPython, with pip's own ~13 MB counted (an earlier run at `d10cf4a` on a `python:3.x-bookworm` image gave 267 MB for fastembed):
@@ -204,7 +206,7 @@ The techne wheel itself is **1.3 MB** (`pip wheel --no-deps`); effectively all o
 
 Note the smaller model was chosen on merit rather than only availability: `potion-base-8M` (256-d) measured *better* than `potion-retrieval-32M` (512-d) for natural-language paraphrase queries, which is how recall is actually used.
 
-`embedding_backend: ""` means **auto-select, not disabled** — so read the live backend from `techne vectors status` rather than inferring it from an empty config value.
+`embedding_backend: ""` means **auto-select (or `TECHNE_DEFAULT_EMBEDDING_BACKEND`, if set), not disabled** — so read the live backend from `techne vectors status` rather than inferring it from an empty config value.
 
 ## Container image
 

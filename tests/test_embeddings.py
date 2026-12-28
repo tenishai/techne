@@ -20,6 +20,7 @@ import pytest
 # they still run on any env with [vectors] installed (e.g. the 3.14 dev venv).
 np = pytest.importorskip("numpy")
 
+from techne.config import Config
 from techne.core import embeddings
 
 
@@ -412,6 +413,46 @@ class TestGetEmbeddingModelSingleton:
             assert embeddings._embedding_model is None
             m = embeddings._get_embedding_model(allow_download=True)
             assert m is sentinel
+
+
+class TestDefaultBackendEnv:
+    """TECHNE_DEFAULT_EMBEDDING_BACKEND replaces AUTO and loses to config.yaml."""
+
+    @staticmethod
+    def _select(monkeypatch, env, py_version, config=None):
+        monkeypatch.setenv("TECHNE_DEFAULT_EMBEDDING_BACKEND", env)
+        monkeypatch.setattr(embeddings, "_model2vec_importable", lambda: True)
+        monkeypatch.setattr(embeddings, "_fastembed_importable", lambda: True)
+        monkeypatch.setattr(embeddings.sys, "version_info", py_version)
+        return embeddings._select_backend(config)
+
+    def test_env_replaces_the_python_default(self, monkeypatch):
+        assert self._select(monkeypatch, "fastembed", (3, 14)) == (
+            "fastembed",
+            embeddings._DEFAULT_FASTEMBED_MODEL,
+        )
+        assert self._select(monkeypatch, "model2vec", (3, 12)) == (
+            "model2vec",
+            embeddings._DEFAULT_MODEL2VEC_MODEL,
+        )
+
+    def test_config_wins_over_env(self, monkeypatch):
+        config = Config()
+        config.search.embedding_backend = "model2vec"
+        assert self._select(monkeypatch, "fastembed", (3, 12), config)[0] == "model2vec"
+
+    def test_config_model_applies_to_the_env_backend(self, monkeypatch):
+        config = Config()
+        config.search.embedding_model = "some/model"
+        assert self._select(monkeypatch, "fastembed", (3, 14), config) == (
+            "fastembed",
+            "some/model",
+        )
+
+    @pytest.mark.parametrize("env", ["", "  ", "torch"])
+    def test_empty_or_unknown_env_leaves_auto(self, monkeypatch, env):
+        assert self._select(monkeypatch, env, (3, 14))[0] == "model2vec"
+        assert self._select(monkeypatch, env, (3, 12))[0] == "fastembed"
 
 
 def test_auto_on_314_never_probes_fastembed(monkeypatch):

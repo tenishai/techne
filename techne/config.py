@@ -661,6 +661,7 @@ class SearchConfig:
     # carrying it still loads; the key is dropped (config_migration.RETIRED_KEYS).
     # Embedding backend override (techne#601/#602). "" = auto-select (model2vec
     # on py3.14+/fastembed-absent, else fastembed) — see core/embeddings.py.
+    # TECHNE_DEFAULT_EMBEDDING_BACKEND, if set, replaces auto-select.
     # Explicit values: "model2vec" or "fastembed".
     embedding_backend: str = ""
     # Embedding model name override. "" = backend-specific default (see

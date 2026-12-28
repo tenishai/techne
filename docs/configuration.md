@@ -73,6 +73,7 @@ search:
   bm25_weight: 0.7            # ...against lexical relevance
   embedding_backend: ""       # "" means AUTO-SELECT, not disabled — read the live backend
                               #   from `techne vectors status`, not from this being empty.
+                              #   TECHNE_DEFAULT_EMBEDDING_BACKEND, if set, replaces auto-select.
   embedding_model: ""         # "" = the backend's default
   recall_documents_limit: 3   # librarian document cards allowed into a recall
   curated_head_slots: 3       # head positions a table="all" page reserves for the best
