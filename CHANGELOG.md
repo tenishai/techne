@@ -17,6 +17,14 @@ All notable changes to techne are documented here. Format loosely follows
 
 - **The `vectors` extra installs fastembed on Python 3.14 too, except on Macs.** onnxruntime, which fastembed needs, now has 3.14 wheels, but none for Intel Macs or for macOS before 14. The default backend there is still model2vec, so an existing index needs no re-embed; set `search.embedding_backend: fastembed` to use fastembed.
 
+### Fixed
+
+- **Search by meaning works in the container image.** The image had no embedding model and nothing gave stored rows their vectors, so recall in a container matched words only. The model is now in the image, and each container start on an existing store embeds the rows that have none, including rows stored with an earlier image.
+
+- **Two `techne vectors backfill` runs that start together on a new store no longer fail.** Both tried to create the same index table, and the second stopped with `table knowledge_vec already exists`. Nothing was lost, but its rows waited for the next run.
+
+- **Storing no longer fails with `database is locked` while `techne vectors backfill` runs.** The backfill held the write lock while the model embedded each batch, so on a store with many new rows another process could wait past its 5-second limit. It now takes the lock only to write the finished batch, and it drops a vector whose row was edited while the model ran, so an older text can't replace a newer one.
+
 ## [0.22.0] — 2026-12-24
 
 ### Upgrading

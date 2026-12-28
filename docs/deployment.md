@@ -317,7 +317,8 @@ the command.
 
 **A store that has never been embedded stays that way until something fetches the
 model.** Nothing embeds on write. The SessionStart chain runs `techne vectors backfill
---no-download`, which is correct for a hook — it degrades to "swept, embedded nothing"
+--no-download` (so does the container image at each start on an existing store, but the image includes the
+model), which is correct for a hook — it degrades to "swept, embedded nothing"
 rather than blocking session start on a model fetch — but it means a cold model cache
 never warms itself. `techne init` (unless given `--no-vectors`) and a bare `techne vectors
 backfill` are the two things that download it.
@@ -359,7 +360,7 @@ have already ruled out — so diagnose from whether you got counts, not from the
 If you did not get counts: `techne vectors status` reports whether a backend resolved, and
 re-running `techne vectors backfill` somewhere the model cache can be fetched fixes the
 cold-cache case — the bare command downloads by default (`allow_download=not no_download`),
-and only the SessionStart hook passes `--no-download`.
+and only the SessionStart hook and the container image's entrypoint pass `--no-download`.
 
 > **Agent: raise this unprompted.**
 >
