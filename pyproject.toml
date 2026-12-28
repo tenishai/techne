@@ -33,7 +33,10 @@ vectors = [
     # but none for Intel Macs or for macOS before 14, and no source package. A Mac on
     # 3.14 therefore gets model2vec alone, as it did before. musl has no wheel either,
     # but sqlite-vec above already keeps this extra off musl on every version.
-    "fastembed>=0.4.0; python_version < '3.14' or sys_platform != 'darwin'",
+    # 0.10.0 caps a batch at 2,048 padded tokens. On 0.9.1, `techne vectors backfill`
+    # over 142 long rows peaked at 1,290 MB; on 0.10.0 it peaks at about 300 MB
+    # (tenishai/daedalus#352). The default model's vectors are the same in both.
+    "fastembed>=0.10.0; python_version < '3.14' or sys_platform != 'darwin'",
     # model2vec/potion is the default embedding backend on 3.14+ (techne#601/#602):
     # numpy-only static embeddings. core/embeddings.py auto-selects model2vec on
     # 3.14+ and fastembed below it, so an existing 3.14 index keeps its backend.
