@@ -171,6 +171,8 @@ Combine freely — extras compose: `pip install -e ".[vectors,watch,llm]"`. For 
 non-editable install from PyPI, name the extras on the distribution:
 `pipx install "tenish-techne[recommended]"`, or `pipx install "tenish-techne[recommended]==0.22.0"` to pin a release.
 
+**Alpine (musl) note:** `[vectors]` does not install on Alpine on any Python version, because `sqlite-vec` publishes no musl wheel and no source package. Use a Debian-based image such as `python:3.14-slim`, or install without the extra for full-text search only.
+
 **Python 3.14 note:** `techne` auto-selects `model2vec` (a numpy-only static embedding backend, no onnxruntime/torch) on 3.14+ and `fastembed` below it. Both install on 3.14, so `search.embedding_backend: fastembed` works there too, except on an Intel Mac: `onnxruntime`, which `fastembed` needs, has no 3.14 wheel for it. FTS5 search works fully on every supported Python (3.11+); vector search works via whichever backend is available.
 
 **Upgrading an existing `[vectors]` DB to Python 3.14:** switching interpreters swaps the active embedding backend (fastembed/MiniLM-384 → model2vec/potion-256) — the two are not comparable vector spaces, so existing embeddings are dropped on next backfill and semantic search silently degrades to FTS-only until you re-embed. Run `techne vectors status` to check, then `techne vectors backfill` to restore the vector channel.

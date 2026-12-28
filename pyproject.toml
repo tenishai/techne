@@ -30,7 +30,8 @@ dependencies = [
 vectors = [
     "sqlite-vec>=0.1.0",
     # onnxruntime, which fastembed needs, ships 3.14 wheels since 1.24.1 (2026-02-05),
-    # but none for Intel Macs, so there 3.14 gets model2vec alone.
+    # but none for Intel Macs, so there 3.14 gets model2vec alone. It has none for musl
+    # either, but sqlite-vec above already keeps this extra off musl on every version.
     "fastembed>=0.4.0; python_version < '3.14' or sys_platform != 'darwin' or platform_machine != 'x86_64'",
     # model2vec/potion is the default embedding backend on 3.14+ (techne#601/#602):
     # numpy-only static embeddings. core/embeddings.py auto-selects model2vec on
