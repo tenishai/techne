@@ -3,7 +3,7 @@ card: arch-card:techne-search-embeddings
 updated: 2026-12-27
 anchor: techne/core/embeddings.py sha=3e7b252ae9caaf6ac388680d0f65bf43bc0f1cf2
 anchor: techne/core/static_direct.py sha=a70c7baba16383dae6c588849f7abc9cc1058698
-anchor: techne/core/search.py sha=b92a0a9c1cc013810e4f8ba9656fb54ddffe9613
+anchor: techne/core/search.py sha=a5787710675b5177353f2ce20c41b36887b1fe4c
 anchor: techne/core/query_embed.py sha=f6306abfd325ec598128c321a181609ec75d1ba7
 anchor: techne/core/vec_ext.py sha=4de2d7c72a9fcd3f11fd7ed58a5d988e43da1ba4
 anchor: techne/platforms/claude_code/hooks.py sha=8042f8bc2f30abc98e4297a84c3da1c66b60052c
