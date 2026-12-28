@@ -317,7 +317,7 @@ the command.
 
 **A store that has never been embedded stays that way until something fetches the
 model.** Nothing embeds on write. The SessionStart chain runs `techne vectors backfill
---no-download` (so does the container image at each start, but the image includes the
+--no-download` (so does the container image at each start on an existing store, but the image includes the
 model), which is correct for a hook — it degrades to "swept, embedded nothing"
 rather than blocking session start on a model fetch — but it means a cold model cache
 never warms itself. `techne init` (unless given `--no-vectors`) and a bare `techne vectors

@@ -1,7 +1,7 @@
 """`backfill_vectors` must not hold the write lock while it runs the model.
 
-It runs beside a live server: from the SessionStart hook, and at every start of the
-container image. A lock held across an embed made the server's own store fail.
+It runs beside a live server: from the SessionStart hook, and at each start of the
+container image on an existing store. A lock held across an embed made the server's own store fail.
 """
 
 import sqlite3
