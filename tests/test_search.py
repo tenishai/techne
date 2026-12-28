@@ -704,7 +704,7 @@ class TestSearchVec:
         backend (neither model2vec nor fastembed) is installed.
 
         techne#601/#602: an install can have model2vec and no fastembed (Python
-        3.14 on an Intel Mac, for one), so checking `import fastembed` alone would
+        3.14 on a Mac, for one), so checking `import fastembed` alone would
         wrongly conclude "no extras" and test the wrong path there. Use
         `embeddings.backend_available()` (the same probe search_vec() itself
         now calls) so this test's notion of "extras available" matches

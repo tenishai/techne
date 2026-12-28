@@ -9,8 +9,8 @@ Swappable backend (techne#601/#602)
 ------------------------------------
 model2vec/potion is a numpy-only static embedding backend (no onnxruntime, no
 torch). It was added when onnxruntime (a fastembed dependency) had no Python 3.14
-wheel, and it stays the default there. fastembed installs on 3.14 too now, except
-on Intel Macs, which onnxruntime has no 3.14 wheel for. Rather
+wheel, and it stays the default there. [vectors] installs fastembed on 3.14 too now,
+except on Macs: onnxruntime has no 3.14 wheel for Intel or for macOS before 14. Rather
 than forking every call site on backend, `EmbeddingBackend` wraps either
 fastembed's `TextEmbedding` or model2vec's `StaticModel` behind one interface:
 

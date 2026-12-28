@@ -212,7 +212,7 @@ class TestModel2VecAllowDownloadFalse:
 
 # ---------------------------------------------------------------------------
 # fastembed path — real package required; skip cleanly when absent (e.g. on
-# Python 3.14 on an Intel Mac, where onnxruntime has no wheel).
+# Python 3.14 on a Mac, where [vectors] doesn't install it).
 # ---------------------------------------------------------------------------
 
 

@@ -11,7 +11,7 @@ All notable changes to techne are documented here. Format loosely follows
 
 ### Changed
 
-- **The `vectors` extra installs fastembed on Python 3.14 too, except on Intel Macs.** onnxruntime, which fastembed needs, now has 3.14 wheels for the other platforms. The default backend there is still model2vec, so an existing index needs no re-embed; set `search.embedding_backend: fastembed` to use fastembed.
+- **The `vectors` extra installs fastembed on Python 3.14 too, except on Macs.** onnxruntime, which fastembed needs, now has 3.14 wheels, but none for Intel Macs or for macOS before 14. The default backend there is still model2vec, so an existing index needs no re-embed; set `search.embedding_backend: fastembed` to use fastembed.
 
 ## [0.22.0] — 2026-12-24
 

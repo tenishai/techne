@@ -2,7 +2,7 @@
 
 All fixtures use tmp_path — the live colony db is never touched.
 Vector assertions are gated on fastembed + sqlite_vec availability, so they are
-skipped where fastembed isn't installed (Python 3.14 on an Intel Mac, for one).
+skipped where fastembed isn't installed (Python 3.14 on a Mac, for one).
 """
 
 from __future__ import annotations
