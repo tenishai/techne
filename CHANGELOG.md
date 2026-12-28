@@ -13,6 +13,8 @@ All notable changes to techne are documented here. Format loosely follows
 
 ### Changed
 
+- **The container image builds on the shared tenish base, with Python 3.14.** `ghcr.io/tenishai/tenish-base` carries Python and the current Debian patches, so a host that runs several tenish images downloads that part once. The image keeps the fastembed backend, so an existing store needs no re-embed.
+
 - **The `vectors` extra installs fastembed on Python 3.14 too, except on Macs.** onnxruntime, which fastembed needs, now has 3.14 wheels, but none for Intel Macs or for macOS before 14. The default backend there is still model2vec, so an existing index needs no re-embed; set `search.embedding_backend: fastembed` to use fastembed.
 
 ## [0.22.0] — 2026-12-24

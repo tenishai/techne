@@ -26,14 +26,11 @@
 #     -v /some/host/path:/data/techne \
 #     techne
 
-FROM python:3.12-slim
-
-# Take the Debian security fixes released since the base image was built. Without
-# this, release.yml's scan (high or critical with a fix) fails whenever the slim
-# image lags the archive, as it did for openssl and libc on 2026-12-14.
-RUN apt-get update \
-    && apt-get upgrade -y --no-install-recommends \
-    && rm -rf /var/lib/apt/lists/*
+# The base tenish services share (tenishai/tenish-base): Python 3.14 and current Debian
+# patches, rebuilt every Monday. It carries the patches, so nothing is upgraded here;
+# Dependabot bumps the digest every month. If release.yml's scan (high or critical with
+# a fix) finds an OS package before then, bump the digest by hand.
+FROM ghcr.io/tenishai/tenish-base:py314@sha256:45ba85da880ef4a0ebe541878f39f47b8c62f7f9b9aaa41480eea2fdb6ad1738
 
 WORKDIR /app
 

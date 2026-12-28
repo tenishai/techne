@@ -18,3 +18,13 @@ updates:
       github-actions:
         patterns:
           - "*"
+  # The shared base image in the Dockerfile, by digest. Monthly, like the other services
+  # on it: they share its layers only while they pin the same build.
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    groups:
+      docker:
+        patterns:
+          - "*"
