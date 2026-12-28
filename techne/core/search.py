@@ -2832,8 +2832,8 @@ def backfill_vectors(
     `core/embeddings.py` asks for (techne#814). Until the SessionStart chain was
     owned by `register_hooks`, operator shell and hook chain invoked the
     identical `techne vectors backfill` string, so there was no signal to branch
-    on and the permissive default was the only option. The hook now passes
-    `--no-download`, which lands here: a cold model cache degrades to "swept,
+    on and the permissive default was the only option. The hook, and the container
+    image's entrypoint, now pass `--no-download`, which lands here: a cold model cache degrades to "swept,
     embedded nothing" in ~0.2s instead of blocking session start on a Hub fetch.
     The bare CLI keeps the permissive default, so docs/install.md's cold-cache recovery
     still downloads.

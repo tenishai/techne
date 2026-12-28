@@ -102,7 +102,8 @@ What removed the obstacle was techne#814 putting the segment in
 `register_hooks`' template: the branch point that does not exist in-process
 exists in the shell string this package now writes. The flag is `--no-download`
 (cli.py's `vectors backfill`), reaching `backfill_vectors(allow_download=...)`.
-The hook sets it; the bare CLI does not.
+The hook sets it, and so does the container image (scripts/docker-entrypoint.sh);
+the bare CLI does not.
 
 SECOND HOOK-REACHABLE PATH, AND THIS ONE *DOES* HAVE A BRANCH POINT (PR #705
 review r2). Do not read the paragraph above as covering the whole module. The

@@ -6049,7 +6049,7 @@ def vectors(ctx):
     is_flag=True,
     help="Never fetch an uncached embedding model from the Hugging Face Hub — "
     "degrade to 'swept, embedded nothing' instead of blocking on the network. "
-    "Set by the SessionStart hook; omit it for the documented cold-cache recovery.",
+    "Set by the SessionStart hook and the container image; omit it for the documented cold-cache recovery.",
 )
 @click.pass_context
 def vectors_backfill(ctx, do_tags, all_tags, no_download):
