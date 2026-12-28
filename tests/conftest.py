@@ -217,6 +217,8 @@ def _isolate_operator_layer(tmp_path, monkeypatch):
         config_trust, "SYSTEM_OPERATOR_CONFIG", tmp_path / "_etc" / "config.operator.yaml"
     )
     monkeypatch.delenv(config_trust.OPERATOR_CONFIG_ENV, raising=False)
+    # Same reason: it replaces the backend auto-selection that tests rely on.
+    monkeypatch.delenv("TECHNE_DEFAULT_EMBEDDING_BACKEND", raising=False)
 
 
 @pytest.fixture(autouse=True)

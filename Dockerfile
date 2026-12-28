@@ -46,6 +46,9 @@ RUN pip install --no-cache-dir -e ".[vectors]"
 # a named volume (survives container replacement) rather than an ephemeral
 # anonymous layer.
 ENV TECHNE_HOME=""
+# The backend the image has always used, named so a newer Python can't change it and
+# force every mounted store to re-embed. A config.yaml in the store still wins.
+ENV TECHNE_DEFAULT_EMBEDDING_BACKEND=fastembed
 VOLUME ["/root/.techne"]
 
 # stdio MCP server — receives JSON-RPC on stdin, responds on stdout

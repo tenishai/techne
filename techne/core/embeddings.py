@@ -269,11 +269,18 @@ def backend_available() -> bool:
     return _model2vec_importable() or _fastembed_importable()
 
 
+#: Names the backend to use when config.yaml doesn't. Set by container images.
+DEFAULT_BACKEND_ENV = "TECHNE_DEFAULT_EMBEDDING_BACKEND"
+
+
 def _select_backend(config: "Config | None") -> tuple[str, str]:
-    """Return (backend, model_name) to construct, honoring config override else AUTO.
+    """Return (backend, model_name) to construct: config, else the environment, else AUTO.
 
     Explicit config (`config.search.embedding_backend`) always wins when set.
-    AUTO (no override, the common case):
+    Next, `TECHNE_DEFAULT_EMBEDDING_BACKEND` replaces AUTO. It is for whoever builds
+    an image: it fixes the backend whatever Python the image has, and a user's
+    config.yaml still overrides it. An unknown value in either falls through.
+    AUTO (neither set, the common case):
       - model2vec, IF it's importable AND (we're on py>=3.14 OR fastembed isn't
         importable). On 3.14+ it wins even with fastembed installed, so an index
         built there keeps its backend. Below 3.14 it is the "operator chose to
@@ -287,6 +294,11 @@ def _select_backend(config: "Config | None") -> tuple[str, str]:
     if config is not None:
         backend_override = (config.search.embedding_backend or "").strip().lower()
         model_override = (config.search.embedding_model or "").strip()
+
+    if backend_override not in ("model2vec", "fastembed"):
+        backend_override = os.environ.get(DEFAULT_BACKEND_ENV, "").strip().lower()
+        if backend_override not in ("", "model2vec", "fastembed"):
+            _log.warning("%s=%r is not a backend, ignored", DEFAULT_BACKEND_ENV, backend_override)
 
     if backend_override in ("model2vec", "fastembed"):
         default_for_override = (
