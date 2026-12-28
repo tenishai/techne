@@ -28,7 +28,7 @@ records, for hybrid's top 10, which channel every result came from and whether
 its session is gold, to show what displaces evidence turns (issue #1342).
 
 Run the vector arms on Python 3.14 or later to measure the production backend
-(model2vec potion-base-8M): below 3.14 `[vectors]` installs fastembed instead. The
+(model2vec potion-base-8M): below 3.14 `[vectors]` uses fastembed instead. The
 summary names the backend it used.
 """
 
@@ -344,7 +344,7 @@ def main() -> int:
     if args.arm != "fts":
         from techne.core.embeddings import _get_embedding_model
 
-        # The [vectors] extra installs fastembed below Python 3.14 and model2vec from
+        # techne uses fastembed below Python 3.14 and model2vec by default from
         # 3.14, so the same command measures a different model on a different
         # interpreter (issue #1342 was a fastembed artifact). Name it in the summary.
         model = _get_embedding_model()

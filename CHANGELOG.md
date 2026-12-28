@@ -9,6 +9,10 @@ All notable changes to techne are documented here. Format loosely follows
 
 - **`techne custodian revise` finds facts that newer ones have overtaken.** It reads what was stored since its last run, compares each new fact with the older ones most like it, looks the suspicious ones up at the source (your repos, GitHub, listed files, running containers), and writes a note to `~/.techne/reports`. Corrections wait in the review queue; nothing is changed. It needs no agent client, so any scheduler can run it. Off until you set `revise.screen_model` and `revise.judge_model`: see [the nightly memory check](docs/configuration.md#the-nightly-memory-check).
 
+### Changed
+
+- **The `vectors` extra installs fastembed on Python 3.14 too, except on Macs.** onnxruntime, which fastembed needs, now has 3.14 wheels, but none for Intel Macs or for macOS before 14. The default backend there is still model2vec, so an existing index needs no re-embed; set `search.embedding_backend: fastembed` to use fastembed.
+
 ## [0.22.0] — 2026-12-24
 
 ### Upgrading

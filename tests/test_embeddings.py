@@ -2,8 +2,8 @@
 embedding backend (techne#601/#602).
 
 Wrapper-interface tests run against whatever backend is actually importable in
-this environment — on the py3.14 dev venv that's model2vec (fastembed has no
-onnxruntime wheel there), on <3.14 CI it'll typically be fastembed. Tests that
+this environment: model2vec by default on 3.14, fastembed below it and on CI's
+3.14 matrix leg. Tests that
 need a SPECIFIC backend `pytest.importorskip` that backend's real package so
 they skip cleanly rather than fail when it's genuinely absent.
 """
@@ -212,7 +212,7 @@ class TestModel2VecAllowDownloadFalse:
 
 # ---------------------------------------------------------------------------
 # fastembed path — real package required; skip cleanly when absent (e.g. on
-# this py3.14 venv, where fastembed has no onnxruntime wheel).
+# Python 3.14 on a Mac, where [vectors] doesn't install it).
 # ---------------------------------------------------------------------------
 
 
@@ -311,8 +311,7 @@ class TestSelectBackend:
         assert model == embeddings._DEFAULT_FASTEMBED_MODEL
 
     def test_auto_falls_back_to_fastembed_on_314_if_model2vec_missing(self):
-        """Pathological but must degrade sanely: model2vec absent, fastembed
-        somehow present on 3.14 (e.g. an onnxruntime wheel eventually ships)."""
+        """model2vec uninstalled on 3.14, fastembed present: CI's 3.14 test leg."""
         backend, model = self._select(
             model2vec_ok=False, fastembed_ok=True, py_version=(3, 14, 0, "final", 0)
         )
@@ -413,3 +412,16 @@ class TestGetEmbeddingModelSingleton:
             assert embeddings._embedding_model is None
             m = embeddings._get_embedding_model(allow_download=True)
             assert m is sentinel
+
+
+def test_auto_on_314_never_probes_fastembed(monkeypatch):
+    """The fastembed probe imports onnxruntime, and every hook process selects a
+    backend. On 3.14+ with model2vec installed the answer doesn't depend on it."""
+
+    def probe():
+        raise AssertionError("AUTO probed fastembed on 3.14 with model2vec installed")
+
+    monkeypatch.setattr(embeddings.sys, "version_info", (3, 14, 0))
+    monkeypatch.setattr(embeddings, "_model2vec_importable", lambda: True)
+    monkeypatch.setattr(embeddings, "_fastembed_importable", probe)
+    assert embeddings._select_backend(None) == ("model2vec", embeddings._DEFAULT_MODEL2VEC_MODEL)

@@ -703,9 +703,9 @@ class TestSearchVec:
         """search_vec returns [] gracefully when sqlite_vec or NO embedding
         backend (neither model2vec nor fastembed) is installed.
 
-        techne#601/#602: on Python 3.14, fastembed has no wheel but model2vec
-        DOES install — so checking `import fastembed` alone would wrongly
-        conclude "no extras" and test the wrong path on 3.14. Use
+        techne#601/#602: an install can have model2vec and no fastembed (Python
+        3.14 on a Mac, for one), so checking `import fastembed` alone would
+        wrongly conclude "no extras" and test the wrong path there. Use
         `embeddings.backend_available()` (the same probe search_vec() itself
         now calls) so this test's notion of "extras available" matches
         production on every python version, not just <3.14.
@@ -917,9 +917,9 @@ class TestSearchVec:
         Requires vector extras (sqlite-vec + an embedding backend). Skipped
         cleanly if not available. techne#601/#602: checks
         `embeddings.backend_available()` rather than `importorskip("fastembed")`
-        directly, since fastembed alone is absent-by-design on py3.14 while
-        model2vec provides working vector search there — importorskip on
-        fastembed specifically would wrongly skip real coverage on 3.14.
+        directly, since model2vec alone provides working vector search —
+        importorskip on fastembed specifically would wrongly skip real coverage
+        where only model2vec is installed.
         """
         from techne.core import embeddings as embeddings_mod
 
@@ -1037,8 +1037,8 @@ class TestPurgeSupersededKnowledgeVec:
 
 class TestEnsureVecBackendIdentity:
     """techne#601/#602: an embedding-backend/model swap (e.g. upgrading to
-    py3.14, where fastembed can't install and model2vec takes over — a 384-d
-    -> 512-d dim change) must drop and recreate the fixed-width vec0 tables,
+    py3.14, where model2vec is the default instead of fastembed — a 384-d
+    -> 256-d dim change) must drop and recreate the fixed-width vec0 tables,
     or vec0 INSERTs at the new dim would fail against the old column width
     (and even at equal width, cross-backend vectors aren't comparable)."""
 
@@ -1349,9 +1349,9 @@ class TestVecChannelCarriesKnowledgeType:
     only in `eval-vec` — it is not eval-gated coverage.
 
     Guarded on `backend_available()` rather than `importorskip("fastembed")`, for
-    the reason recorded four classes above: fastembed is absent-by-design on
-    py3.14 while model2vec provides working vector search there, so importorskip
-    on fastembed specifically would wrongly skip real coverage on 3.14.
+    the reason recorded four classes above: model2vec alone provides working
+    vector search, so importorskip on fastembed specifically would wrongly skip
+    real coverage where only model2vec is installed.
     """
 
     def test_a_vec_hit_carries_the_rows_own_kind(self, db_path):

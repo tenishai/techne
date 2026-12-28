@@ -2930,7 +2930,7 @@ def backfill_vectors(
 
     try:
         # techne#601/#602: detect a backend/model swap (e.g. upgrading to py3.14,
-        # where fastembed can't install and model2vec takes over) BEFORE touching
+        # where model2vec is the default instead of fastembed) BEFORE touching
         # any per-table vec data. A mismatch drops all three vec tables so the
         # per-table loop below recreates them at the new dim and the
         # "NOT IN (SELECT rowid FROM vec_tbl)" backfill query naturally re-embeds

@@ -284,7 +284,7 @@ hook runs (`--no-download`), so with the override's model already cached the fir
 session starts it, inside that hook's 120-second limit. Run `techne vectors backfill`
 yourself right after upgrading to choose when it happens, and budget the time on a large
 store. An
-override this Python cannot load (such as `fastembed` on 3.14) now turns the vector channel
+override this Python cannot load (such as `fastembed` on 3.14 on a Mac, where the extra doesn't install it) now turns the vector channel
 off instead of quietly using the default.
 
 **`architect snapshot` digests change once at 0.21 (#1366).** Columns are now hashed sorted

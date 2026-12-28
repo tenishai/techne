@@ -87,7 +87,7 @@ jobs:
         # kept after the move to hosted runners because minutes were billed
         # while the repo was private. Standard hosted runners are free on public
         # repos, so the limit no longer saves anything.
-        python-version: ['3.12', '3.13']
+        python-version: ['3.12', '3.13', '3.14']
       fail-fast: false
 
     steps:
@@ -145,6 +145,15 @@ jobs:
         # which carry the eval_vec marker. Measured, not estimated.
         run: uv pip install --python .venv-ci/bin/python -e ".[dev,codex,vectors]"
 
+      # With both installed, 3.14 selects model2vec, and eval-vec already runs the whole
+      # suite that way. Without it this leg selects fastembed: does fastembed work on 3.14?
+      # safetensors came with model2vec, and tests/test_static_direct.py runs when it's there.
+      - name: Use fastembed on the 3.14 leg
+        if: matrix.python-version == '3.14'
+        working-directory: techne
+        run: |
+          uv pip uninstall --python .venv-ci/bin/python model2vec safetensors
+          .venv-ci/bin/python -c "from techne.core.embeddings import _select_backend as s; b = s(None); print(b); assert b[0] == 'fastembed'"
 
       # THE EXTRA ALONE IS NOT THE FIX, and shipping it alone would have been
       # #535 again in a new costume: `backend_available()` only tests
@@ -158,10 +167,9 @@ jobs:
       # Prudence's #403 finding, reused here rather than rediscovered.
       #
       # THE BACKEND HERE IS NOT model2vec, AND ASSUMING IT WAS COST A RED BUILD.
-      # `[vectors]` is SPLIT AT THE 3.14 BOUNDARY (techne#601, pyproject.toml:38/45):
-      #   python <  3.14  -> fastembed   (onnxruntime has no 3.14 wheel)
-      #   python >= 3.14  -> model2vec
-      # This matrix is 3.12/3.13, so it gets FASTEMBED. eval-vec pins 3.14, which
+      # `[vectors]` installs fastembed everywhere and adds model2vec on 3.14, where
+      # it is the default (techne#601). This matrix tests FASTEMBED on every Python:
+      # the step above removes model2vec from the 3.14 leg. eval-vec pins 3.14, which
       # is why the identical model2vec pre-fetch works there and blew up here with
       # ModuleNotFoundError on the first run of this change.
       #
@@ -244,8 +252,8 @@ jobs:
 
 
   # (#398) Vector/hybrid retrieval gate (#399/#401) on its own leg: it pins
-  # model2vec, which the [vectors] extra installs only on py>=3.14, so it can't
-  # run on the 3.12/3.13 matrix above. Kept separate so the deterministic gates
+  # model2vec, which the [vectors] extra installs only on py>=3.14 and the matrix
+  # above removes, so it can't run there. Kept separate so the deterministic gates
   # stay fast and dep-free.
   eval-vec:
     runs-on: ubuntu-latest
@@ -268,8 +276,8 @@ jobs:
         working-directory: techne
         run: git fetch --depth=1 origin +refs/heads/main:refs/remotes/origin/main
 
-      # eval-vec needs Python 3.14: the [vectors] extra resolves to model2vec only
-      # on py>=3.14 (pyproject.toml:45), and model2vec is what the gate pins.
+      # eval-vec needs Python 3.14: the [vectors] extra installs model2vec only
+      # on py>=3.14 (pyproject.toml), and model2vec is what the gate pins.
       - name: Set up Python 3.14
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
@@ -310,7 +318,7 @@ jobs:
 
       # techne#1096 — the direct potion loader must match model2vec bit for bit.
       # Only THIS job has model2vec (py3.14) and the cached model; the `test` legs
-      # (3.12/3.13, fastembed) skip tests/test_static_direct.py whole. A skip here
+      # (fastembed) skip tests/test_static_direct.py whole. A skip here
       # would mean the pin checks nothing, so it fails the step instead.
       - name: static_direct equality vs model2vec (#1096)
         working-directory: techne
@@ -513,7 +521,7 @@ jobs:
             "$BASE_METRICS" "$HEAD_METRICS"
 
       # This is the ONLY job with model2vec: `[vectors]` gates it to py>=3.14
-      # (pyproject.toml:45) and the matrix is 3.12/3.13, which get fastembed. So
+      # (pyproject.toml) and the matrix above tests fastembed. So
       # without this step the model2vec branch of EmbeddingModel.embed() runs
       # nowhere — and #536 is a bug in the other branch of that same function
       # (#537). Runs the DEFAULT suite, not a list of vector files: a hand-kept

@@ -169,7 +169,7 @@ techne is delivered as an **MCP server**, so its tools (`store`, `recall`, `sear
 | You want… | Package and extra (the install command is below) | Adds |
 |---|---|---|
 | Just agent memory (capture, FTS recall, threads, knowledge) | `techne` | core (lightweight) |
-| Semantic recall | `tenish-techne[vectors]` | `fastembed` (Python <3.14) or `model2vec` (3.14+), plus `sqlite-vec` |
+| Semantic recall | `tenish-techne[vectors]` | `fastembed` (not on Python 3.14 on a Mac), `model2vec` (3.14+, the default there), plus `sqlite-vec` |
 | Autonomous/headless model passes | `tenish-techne[llm]` | operator-model gateway |
 | Code-graph | `tenish-techne[codex]` | tree-sitter + grammars |
 | `pip-audit` for the `shell_guard` helper (not called by techne) | `tenish-techne[security]` | `pip-audit` |
