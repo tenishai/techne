@@ -2986,9 +2986,12 @@ def backfill_vectors(
             # embedding lingers on a live row. It carries vec_stale=1 (techne#382,
             # issue 1486) and is re-embedded alongside never-embedded rows.
             # Observations are append-only and need no flag.
-            has_flag = tbl != "observations"
+            clear_stale = {
+                "knowledge": "UPDATE knowledge SET vec_stale = 0 WHERE id = ? AND content = ?",
+                "threads": "UPDATE threads SET vec_stale = 0 WHERE rowid = ? AND summary = ?",
+            }.get(tbl)
             missing = f"t.{id_col} NOT IN (SELECT rowid FROM {vec_tbl})"
-            unembedded = f"({missing} OR t.vec_stale = 1)" if has_flag else missing
+            unembedded = f"({missing} OR t.vec_stale = 1)" if clear_stale else missing
             # Loop until no un-embedded rows remain — one call must fully re-embed a
             # table, not just the newest `batch_size` rows. This matters most right
             # after a backend swap: _ensure_vec_backend_identity has just dropped and
@@ -3017,14 +3020,7 @@ def backfill_vectors(
                     # Otherwise the row was edited during the embed: it is still stale
                     # and a later pass takes it, or another backfill has already
                     # embedded the new text, which this older vector must not replace.
-                    if (
-                        has_flag
-                        and not conn.execute(
-                            f"UPDATE {tbl} SET vec_stale = 0"
-                            f" WHERE {id_col} = ? AND {content_col} = ?",
-                            (row_id, text),
-                        ).rowcount
-                    ):
+                    if clear_stale and not conn.execute(clear_stale, (row_id, text)).rowcount:
                         continue
                     # vec0 rejects a duplicate rowid, and a re-embedded row is already
                     # present. No-op for a never-embedded row.
