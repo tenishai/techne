@@ -80,6 +80,28 @@ def test_an_edited_summary_is_embedded_again(db_path):
     assert _embedded_length(db_path) == len("after the edit")
 
 
+def test_an_edit_during_the_embed_is_not_lost(db_path, monkeypatch):
+    """The vector being written is the old text's, so the row must stay flagged."""
+    _save(db_path, "before")
+    model = search._get_embedding_model()
+
+    class EditsMidEmbed(type(model)):
+        edited = False
+
+        def embed(self, texts):
+            if not self.edited:
+                self.edited = True
+                _save(db_path, "edited meanwhile")
+            return super().embed(texts)
+
+    editing = EditsMidEmbed()
+    monkeypatch.setattr(search, "_get_embedding_model", lambda *a, **k: editing)
+    _backfill(db_path)
+    _backfill(db_path)
+    assert _embedded_length(db_path) == len("edited meanwhile")
+    assert _query(db_path, "SELECT vec_stale FROM threads") == 0
+
+
 def test_saving_the_same_summary_embeds_nothing(db_path):
     _save(db_path, "the same")
     assert _backfill(db_path) == 1

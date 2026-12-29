@@ -1,7 +1,7 @@
 ---
 card: arch-card:techne-sync-adapters
-updated: 2026-10-30
-anchor: techne/sync/adapter.py sha=fa372acd83235209b333d83401c10b432e6c7073
+updated: 2026-12-28
+anchor: techne/sync/adapter.py sha=fa93c2ecf25cb4c3b4ce857be1611e6d8ed3ca14
 ---
 # sync-adapters — egress + ingest protocols
 

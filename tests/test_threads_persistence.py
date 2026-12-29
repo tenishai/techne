@@ -42,7 +42,7 @@ def test_heuristic_parent_link_persists_to_real_row(tmp_path):
                    summary="continue the postgres migration", observation_indices=[5],
                    boundary_signal="sig")
     cfg = Config()
-    cfg.threads.link_threshold = 0.0  # any FTS match links — deterministic for the test
+    cfg.threads.link_threshold = 0.0  # only the shared-word floor decides
 
     links = link_threads([child], "cur", db, cfg)
     child_key, linked_parent = links[0]
@@ -93,6 +93,18 @@ def test_a_thread_with_only_template_words_links_to_nothing(tmp_path):
     grafana = ("Session work (Bash)", "5 observations; tools: bash(5); files: grafana.json")
     _store_threads(db, [("a", *_MONITOR), ("b", *_SIGNING), ("c", *grafana)])
     assert _parent(db, "Session work (Bash)", "18 observations; tools: bash(18)") is None
+
+
+def test_two_forms_of_one_word_count_once(tmp_path):
+    """The index matches by stem, so "keystore" and "keystores" are one shared word."""
+    db = tmp_path / "t.db"
+    label = "Session work (Bash)"
+    filler = [
+        (f"f{n}", label, f"{n} observations; tools: bash({n}); files: a{n}.txt") for n in range(30)
+    ]
+    _store_threads(db, [*filler, ("k", label, "9 observations; tools: bash(9); files: keystore")])
+    for files in ("files: keystore", "files: keystore; keystores"):
+        assert _parent(db, label, f"8 observations; tools: bash(8); {files}") is None, files
 
 
 def test_a_tie_goes_to_the_newer_thread(tmp_path):

@@ -445,7 +445,7 @@ def _carry_lesson_meta(conn, old_id: int, new_id: int) -> None:
 
 
 def _retire_in_conn(conn, old_id: int, survivor_id: int) -> int:
-    """Retire *old_id* by pointing its `superseded_by` at an EXISTING live *survivor_id*
+    """Retire *old_id* by pointing its `superseded_by` at an EXISTING current *survivor_id*
     row — without minting a new revision (techne#213 contradiction detection).
 
     Unlike `_supersede_in_conn`, which mints a fresh row from *new_content*, retire is
@@ -526,7 +526,7 @@ def _retire_in_conn(conn, old_id: int, survivor_id: int) -> int:
 
 
 def retire(db_path: Path, old_id: int, survivor_id: int) -> int:
-    """Retire *old_id* into an EXISTING live entry *survivor_id* (techne#887).
+    """Retire *old_id* into an EXISTING current entry *survivor_id* (techne#887).
 
     Public wrapper for `_retire_in_conn`, which until now was reachable only from
     the contradiction check: the case where an entry already in the store says in

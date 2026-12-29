@@ -87,7 +87,6 @@ def test_interrupted_swap_keeps_marker_and_coverage_names_it(env):
         search_mod.backfill_vectors(db, batch_size=2)
     m = _marker(db)
     assert m["from"] == {"name": "A", "dim": 4} and m["to"] == {"name": "B", "dim": 6}
-    assert m["totals"]["observations_vec"] == 5
     res = check_vector_coverage(cfg)
     assert res.verdict.name == "STALE"
     assert "re-embedding after backend swap A/4 -> B/6" in res.detail
@@ -98,6 +97,20 @@ def test_interrupted_swap_keeps_marker_and_coverage_names_it(env):
     search_mod.backfill_vectors(db, batch_size=2)
     assert _marker(db) is None
     assert "re-embedding" not in check_vector_coverage(cfg).detail
+
+
+def test_rows_stored_during_a_re_embed_count_in_the_total_too(env):
+    """Issue 1225: the total was fixed when the swap began, so a resumed run could read "8 of 5"."""
+    db, cfg, use = env
+    use(FakeBackend("A", 4))
+    search_mod.backfill_vectors(db, batch_size=2)
+    use(FakeBackend("B", 6, fail_after=1))
+    with pytest.raises(RuntimeError):
+        search_mod.backfill_vectors(db, batch_size=2)
+    sid = start_session(db, project_path="/tmp/later")
+    for i in range(3):
+        add_observation(db, sid, "Edit", f"later {i}")
+    assert "2 of 8 rows embedded" in check_vector_coverage(cfg).detail
 
 
 def test_marker_forces_stale_even_when_unembedded_rows_are_within_grace(env):
@@ -132,6 +145,20 @@ def test_query_unchanged_when_stamp_matches(env):
     db, _cfg, use = env
     use(FakeBackend("A", 4))
     search_mod.backfill_vectors(db)
+    search_mod.take_vec_channel_error()
+    out = search_mod.search_vec(db, "edit", query_vec=np.full(4, 0.5, dtype="float32"))
+    assert out and search_mod.take_vec_channel_error() is None
+
+
+def test_no_live_model_skips_guard(env, monkeypatch):
+    """A caller that brings its own vector and never loaded a model has nothing to compare."""
+    from techne.core import query_embed
+
+    db, _cfg, use = env
+    use(FakeBackend("A", 4))
+    search_mod.backfill_vectors(db)
+    monkeypatch.setattr(emb_mod, "_embedding_model", None)
+    monkeypatch.setattr(query_embed, "_SERVED", None)
     search_mod.take_vec_channel_error()
     out = search_mod.search_vec(db, "edit", query_vec=np.full(4, 0.5, dtype="float32"))
     assert out and search_mod.take_vec_channel_error() is None

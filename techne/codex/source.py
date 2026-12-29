@@ -776,7 +776,7 @@ def _parse_file(
 
 
 class IndexFailure(Exception):
-    """Raised by _index_file_checked when one file could not be indexed.
+    """Raised by _index_file when one file could not be indexed.
 
     Exists because the old contract could not express failure: _index_file
     returns a symbol count, and 0 means BOTH "unchanged, nothing to do" and
@@ -1229,10 +1229,9 @@ class RepoSource:
 
         TWO EXCLUSIONS, both deliberate, because the strict form never clears:
 
-        - A file GONE FROM DISK keeps stale rows (nothing deletes them; the
-          skip-list sweep only touches excluded paths), and it can never be
-          re-parsed. Requiring it would pin the debt open forever on any repo
-          that has ever deleted a source file.
+        - A file GONE FROM DISK can never be re-parsed. `purge_gone_files` has
+          already dropped the rows of any file that was gone when it ran, so this
+          covers one deleted since.
         - A file whose extension the indexer does not handle at all cannot carry
           the column either.
 
@@ -1559,7 +1558,9 @@ class RepoSource:
         log.info("codex_watch_started root=%s", self._root)
 
     def stop_watch(self) -> None:
-        """Stop the watchdog observer and flush pending debounced events."""
+        """Stop the watchdog observer and drop pending debounced events.
+
+        The next walk picks up what they would have done."""
         if self._debouncer:
             self._debouncer.flush()
         if self._observer:

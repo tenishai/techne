@@ -1,7 +1,7 @@
 ---
 card: arch-card:techne-liveness
 updated: 2026-12-28
-anchor: techne/core/checks.py sha=1a27c09164b1f8e87ef46fde5e33f30b349403c6
+anchor: techne/core/checks.py sha=1399f18d5b5ba53092b3709a255ed967b30c228f
 ---
 # liveness — subsystem health checks (techne#468/#469)
 

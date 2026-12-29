@@ -103,9 +103,9 @@ long was the gap before the next thing" at all.
 
 ## How a thread outlives its session
 
-`threads.parent_thread_id` chains a new thread to a semantically similar one from a recent
-session, matched by full-text search over the label and summary, excluding same-session
-candidates. That chain is what makes a line of work followable across days.
+`threads.parent_thread_id` chains a new thread to the thread of another session that has
+the largest share of its distinctive words, read from the label and the start of the
+summary. If none has enough of them (`threads.link_threshold`), it has no parent. That chain is what makes a line of work followable across days.
 
 A thread's `id` is **content-addressed** for heuristic-detected threads — derived from the
 session, the first observation, and the boundary signal — rather than `{session}-{num}`.

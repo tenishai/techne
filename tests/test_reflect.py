@@ -3237,6 +3237,8 @@ def test_a_middle_decision_keeps_its_place_and_the_budget_holds():
         ]
 
     assert _numbers(_render_observations(rows({40}))) == [*range(1, 11), 40, *range(72, 101)]
+    # A decision already in the end is shown once and takes no share.
+    assert _numbers(_render_observations(rows({95}))) == [*range(1, 11), *range(71, 101)]
     # More than the reserved share: the latest ten, and the end still gets twenty.
     many = _numbers(_render_observations(rows(set(range(20, 60)))))
     assert many == [*range(1, 11), *range(50, 60), *range(81, 101)]

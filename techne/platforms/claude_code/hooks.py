@@ -695,9 +695,11 @@ def _backfill_command() -> str:
 # number in an argument. Only
 # SessionStart carries one: it is the sole chain that can reach the network at
 # all. A SIGALRM budget does not bound a Hub fetch — the harness cancelling the
-# subprocess does. This is a stall breaker, not a performance budget: measured
-# backfill throughput is ~10.7k rows/s, so 120s covers ~1.29M rows and volume
-# cannot blow it.
+# subprocess does. This is a stall breaker, not a performance budget. A
+# full re-embed CAN outlast it: model2vec did about 1,270 rows/s on an Intel Mac
+# with a 167k-row store (2026-12-28), so 120s covers about 150k rows. Cutting it
+# off loses nothing: `backfill_vectors` commits each batch, and the next session
+# start carries on.
 #
 # IT IS ALSO A CEILING OVER `hooks.timeout_s`, and the relationship is written
 # down nowhere else. That knob is operator-facing, unclamped, documented at

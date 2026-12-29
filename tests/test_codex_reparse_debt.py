@@ -328,7 +328,7 @@ def test_a_deleted_source_file_does_not_pin_the_debt_open(tmp_path):
     conn.commit()
     conn.close()
 
-    (root / "pkg" / "b.py").unlink()  # rows survive; the file does not
+    (root / "pkg" / "b.py").unlink()  # the walk below purges its rows
 
     src, _ = _index(db, root)
     assert src.last_failed == 0

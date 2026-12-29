@@ -3218,9 +3218,6 @@ def _ensure_vec_backend_identity(conn: sqlite3.Connection, backend) -> bool:
     # The marker is written in the same transaction as the DROP, so a read-only
     # check can name the cause of an empty index without building the model
     # (techne#1049). backfill_vectors clears it once every row is embedded.
-    from techne.core.vector_status import population_count
-
-    totals = {name: population_count(conn, name) for name in sorted(_VEC_TABLE_NAMES)}
     set_state(
         conn,
         _VEC_REEMBED_STATE_NAME,
@@ -3228,7 +3225,6 @@ def _ensure_vec_backend_identity(conn: sqlite3.Connection, backend) -> bool:
             "from": {"name": state.get("name"), "dim": state.get("dim")},
             "to": {"name": backend.name, "dim": backend.dim},
             "started_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "totals": totals,
         },
         commit=False,
     )
