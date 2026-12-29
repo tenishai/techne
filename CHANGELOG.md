@@ -23,6 +23,7 @@ All notable changes to techne are documented here. Format loosely follows
 
 ### Fixed
 
+- **"Tests pass" is no longer backed when code changed after the last run.** `techne_check_evidence` looked only at whether a green run existed. If a file was edited after it, the claim is now `unverifiable` and the answer names the files; the same goes for linters and type checkers. Editing a document (`.md`, `.mdx`, `.rst`, `.adoc`) doesn't count. Files changed through a shell command, such as `sed` or `git checkout`, aren't seen (issue #1474).
 - **The code index drops files you deleted or renamed.** Their symbols stayed, so a blast radius could count callers that no longer exist. The next `techne codex index` or `index-all` removes them, and `codex watch` does it as it happens. The watcher also no longer indexes `.venv` and the other skipped directories (issue #1254).
 
 - **`techne codex index` fails when it can't load a language's grammar.** Changed files of that language kept their old symbols and the command still reported success. It now counts them as failed and exits non-zero (issue #1254).

@@ -2108,7 +2108,8 @@ TOOLS = [
                         "'checks_green' (a linter/type-checker/formatter reported no "
                         "problems; backed only when a recognised tool STATED success and "
                         "none stated failure -- tools silent on success return "
-                        "'unverifiable', never 'backed'), "
+                        "'unverifiable', never 'backed'); both of these are "
+                        "'unverifiable' when a file was edited after the last run, "
                         "'ran_action' (required 'match'), 'wrote_file' (required 'path'). "
                         "STATE types (techne#584): "
                         "'artifact_state' (required 'state' of open/closed/merged, and "
@@ -3214,6 +3215,7 @@ def _techne_check_evidence(args: dict, config: Config) -> dict:
                 "failed": ev.tests.failed,
                 "errors": ev.tests.errors,
                 "suite_green": ev.tests.suite_green,
+                "edited_after": ev.tests.edited_after,
             },
         },
         "verdicts": verdicts,
