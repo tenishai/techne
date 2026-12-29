@@ -1,4 +1,4 @@
-# Techne Roadmap
+# Techne roadmap (history, up to 0.7.0)
 
 > **SUPERSEDED for 0.8.0+ work.** Release history is in [`CHANGELOG.md`](../CHANGELOG.md); current architectural direction is in [`docs/context-architecture.md`](context-architecture.md). This document covers the 0.6.x–0.7.0 arc and earlier; it is kept for historical context only.
 

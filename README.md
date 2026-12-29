@@ -64,7 +64,7 @@ Python techne is installed in, and a Python program can
 | [Welcome](https://github.com/tenishai/techne/blob/main/docs/welcome.md) | Start here: what you get and what to turn on |
 | [The four functions](https://github.com/tenishai/techne/blob/main/docs/four-functions.md) | Which store answers which question |
 | [Reference](https://github.com/tenishai/techne/blob/main/docs/reference.md) | Every command, the Python library, ways to extend it |
-| [Configuration](https://github.com/tenishai/techne/blob/main/docs/configuration.md) | Every setting, models, what redaction misses |
+| [Configuration](https://github.com/tenishai/techne/blob/main/docs/configuration.md) | The settings, models, what redaction misses |
 | [MCP tools](https://github.com/tenishai/techne/blob/main/docs/mcp-tools.md) | Every tool an agent can call |
 | [Operator guide](https://github.com/tenishai/techne/blob/main/docs/operator-guide.md) | Running it daily, or on several machines |
 | [Contributing](https://github.com/tenishai/techne/blob/main/CONTRIBUTING.md) | Setup, sign-off, the policy on AI tools |

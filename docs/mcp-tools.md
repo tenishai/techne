@@ -25,7 +25,7 @@ For the CLI equivalents see the [reference](https://github.com/tenishai/techne/b
 
 ### `techne_recall`
 
-Call this before relying on an assumption about this project, person, or past decision — to retrieve context for a specific topic across all layers including identity. Git-anchored knowledge results that need attention carry an explicit `freshness` tag (modified/diverged/moved/deleted/unknown) — spend verification effort only on those rather than re-checking every result by hand. An entry with no…
+Call this before relying on an assumption about this project, person, or past decision — to retrieve context for a specific topic across all layers including identity. Git-anchored knowledge results that need attention carry an explicit `freshness` tag (modified/diverged/moved/deleted/unknown) — spend verification effort only on those rather than re-checking every result by hand. An entry with no `freshness` tag needs no file check: it is either non-anchored or anchored-and-unchanged (anchored entries carry an `anchor_path` field). On a federated recall each memory row names its source: `store` (the connection name, or `local`) and `role` (that connection's role). `_store`/`_role` carry the same values and are DEPRECATED: read `store`/`role`; the underscore names will be removed in a future release. Each row carries `est_tokens` (tokens of the text delivered); a knowledge row cut short also carries `est_tokens_full` (the cost of reading it whole, via `row_chars`).
 
 Each federated memory row names its source: `store` (the connection name, or `local`) and `role` (that connection's role). The same values also appear as `_store`/`_role`, which are **deprecated** and will be removed in a future release; read `store`/`role`. Unfederated recall rows carry neither (they are local by construction) (techne#1102).
 
@@ -51,7 +51,7 @@ System health and database statistics
 
 ### `techne_capabilities`
 
-What techne can do on THIS install, and what is switched OFF — grounded in the user's own store. Call this when the user asks what techne is, what it can do, what changed after an upgrade, or why a feature they heard about does not seem to happen. Returns data, not prose: narrate it as a short conversation, lead with what is off and what it would buy THEM, and quote the evidence counts — they…
+What techne can do on THIS install, and what is switched OFF — grounded in the user's own store. Call this when the user asks what techne is, what it can do, what changed after an upgrade, or why a feature they heard about does not seem to happen. Returns data, not prose: narrate it as a short conversation, lead with what is off and what it would buy THEM, and quote the evidence counts — they are real numbers from their ledger. Also reports bundled workflows that are ABSENT FROM DISK, which no config flag can reveal. Not a feature list; do not read it out verbatim. Offer to apply each OFF item and apply nothing without the operator's yes. When the operator leaves an item off ON PURPOSE, pass acknowledge=<flag> so it stops counting toward the session-start invitation; acknowledgements do not expire, and unacknowledge=<flag> clears one.
 
 ### `techne_guide`
 
@@ -67,7 +67,7 @@ second rendering path to drift.
 
 ### `techne_archivist_query`
 
-Call this to INTERROGATE team memory — ask the Archivist a question nobody wrote an endpoint for, as read-only SQL. techne_recall pushes results at you for a topic string; this lets you ask precisely: which decisions touch a project, what was written last week that superseded something, how many procedures are anchored to files that moved, who wrote what (written_by, techne#553). Call with NO…
+Call this to INTERROGATE team memory — ask the Archivist a question nobody wrote an endpoint for, as read-only SQL. techne_recall pushes results at you for a topic string; this lets you ask precisely: which decisions touch a project, what was written last week that superseded something, how many procedures are anchored to files that moved, who wrote what (written_by, techne#553). Call with NO sql first to get the readable schema. Read-only and guarded: one SELECT, over the distilled knowledge tables only.
 
 Read-only and guarded (techne#554): one `SELECT`, over the distilled knowledge tables only — `knowledge`, `knowledge_deps`, `knowledge_fts`. The raw observation tier and the personal store are out of reach, writes and `ATTACH` are denied, a work budget stops a runaway query, and the query runs in a worker process with limits: 100 KB of SQL, 64 columns a row, 1 MB a value, 16 MB a result, a 64 MiB SQLite heap (`archivist_query_heap_bytes`) and a 10 s deadline (`archivist_query_timeout_s`). A query past a limit fails with an error naming it; `techne archivist query` exits 3 when the worker fails. Three outcomes are distinguishable on purpose: `rows`, `no-rows` (the query ran and matched nothing — an ANSWER), and `store-absent` (no team store is bound here — NOT "the team knows nothing").
 
@@ -89,7 +89,7 @@ Record an observation into memory from any client. The platform-agnostic capture
 
 ### `techne_reflect_emit`
 
-Consolidate a finished session into durable memory using YOUR OWN model (no API key, no sampling). techne renders one reflection prompt per thread of work; answer each `prompt` in the returned batch as a JSON candidate array (scope/type/content/tags/confidence), then call techne_reflect_ingest once per thread with your answer. Run this when wrapping up a chunk of work, or when the…
+Consolidate a finished session into durable memory using YOUR OWN model (no API key, no sampling). techne renders one reflection prompt per thread of work; answer each `prompt` in the returned batch as a JSON candidate array (scope/type/content/tags/confidence), then call techne_reflect_ingest once per thread with your answer. Run this when wrapping up a chunk of work, or when the SessionStart banner flags a session with unreflected threads. With no session_id it reflects on YOUR session, or an earlier session with your session name that ended unreflected; never a peer's. any_session=true takes the newest pending session on the machine instead.
 
 ### `techne_reflect_ingest`
 
@@ -97,43 +97,43 @@ Feed back one thread's reflection answer produced by techne_reflect_emit. `respo
 
 ### `techne_consolidate_emit`
 
-Find duplicate/overlapping knowledge entries and judge them with YOUR OWN model (techne#108 'sleep' — fights memory bloat; no API key, no sampling). Returns clusters; for each, answer the `prompt` with a JSON verdict (merge into one, or keep separate), then call techne_consolidate_ingest with the same cluster_hash + target_ids. Proposals land in the review queue — never auto-applied. Run when…
+Find duplicate/overlapping knowledge entries and judge them with YOUR OWN model (techne#108 'sleep' — fights memory bloat; no API key, no sampling). Returns clusters; for each, answer the `prompt` with a JSON verdict (merge into one, or keep separate), then call techne_consolidate_ingest with the same cluster_hash + target_ids. Proposals land in the review queue — never auto-applied. Run when wrapping up or when knowledge feels cluttered.
 
 ### `techne_consolidate_ingest`
 
-Feed back one cluster's consolidation verdict from techne_consolidate_emit. Ids no emit could have produced (missing, superseded or archived, repeated, not integers, fewer than two) are refused with `invalid: 1` and a `reason`, and nothing is written. `response` is your JSON verdict object; `target_ids` + `cluster_hash` come from the emit batch item. A 'merge' verdict queues a proposal for…
+Feed back one cluster's consolidation verdict from techne_consolidate_emit. Ids no emit could have produced (missing, superseded or archived, repeated, not integers, fewer than two) are refused with `invalid: 1` and a `reason`, and nothing is written. `response` is your JSON verdict object; `target_ids` + `cluster_hash` come from the emit batch item. A 'merge' verdict queues a proposal for review (promoting it collapses the rows); a 'keep' verdict writes a discarded marker so the cluster is not offered again.
 
 ### `techne_faithfulness_emit`
 
-Faithfulness gate (techne#217 / coherence-layer D4): find pending merge/supersede candidates whose replacement content has NOT yet been checked for faithfulness to their source entries, and emit a prompt for each so you can judge it with YOUR OWN model (no API key, no sampling). Returns prompts; for each, answer the `prompt` and call techne_faithfulness_ingest with the same `candidate_id`. A…
+Faithfulness gate (techne#217 / coherence-layer D4): find pending merge/supersede candidates whose replacement content has NOT yet been checked for faithfulness to their source entries, and emit a prompt for each so you can judge it with YOUR OWN model (no API key, no sampling). Returns prompts; for each, answer the `prompt` and call techne_faithfulness_ingest with the same `candidate_id`. A 'faithful' verdict leaves the candidate unchanged. An 'unfaithful' verdict annotates the candidate with a warning visible at `reflect review` so the operator can decide before promotion. The gate is ADVISORY — a flagged candidate is never blocked or auto-discarded.
 
 ### `techne_faithfulness_ingest`
 
-Feed back one candidate's faithfulness verdict from techne_faithfulness_emit. `response` is your JSON verdict object (verdict='faithful'|'unfaithful', dropped_claims, reason). `candidate_id` comes from the emit batch item. An 'unfaithful' verdict annotates the candidate row with a warning visible at `techne reflect review` — it does NOT change the candidate status. Sovereignty invariant: the…
+Feed back one candidate's faithfulness verdict from techne_faithfulness_emit. `response` is your JSON verdict object (verdict='faithful'|'unfaithful', dropped_claims, reason). `candidate_id` comes from the emit batch item. An 'unfaithful' verdict annotates the candidate row with a warning visible at `techne reflect review` — it does NOT change the candidate status. Sovereignty invariant: the operator still decides whether to promote or discard; the gate only adds the annotation.
 
 ### `techne_dream_emit`
 
-Recombine pass (techne#108 'dream'): find non-obvious connections across stored knowledge using YOUR OWN model — speculative, low-confidence, review-gated, abstention-first. No API key, no sampling. Returns groups; for each, answer the `prompt` with a JSON verdict (connect or none), then call techne_dream_ingest with the same group_hash + group_ids. 'none' is the easy default — most groups…
+Recombine pass (techne#108 'dream'): find non-obvious connections across stored knowledge using YOUR OWN model — speculative, low-confidence, review-gated, abstention-first. No API key, no sampling. Returns groups; for each, answer the `prompt` with a JSON verdict (connect or none), then call techne_dream_ingest with the same group_hash + group_ids. 'none' is the easy default — most groups will NOT yield a real connection. Proposals land in the review queue as low-confidence candidates — never auto-applied.
 
 ### `techne_dream_ingest`
 
-Feed back one group's dream verdict from techne_dream_emit. Ids no emit could have produced (missing, superseded or archived, repeated, not integers, fewer than two) are refused with `invalid: 1` and a `reason`, and nothing is written. `response` is your JSON verdict object (verdict='connect'|'none'); `group_ids` + `group_hash` come from the emit batch item. A 'connect' verdict queues a…
+Feed back one group's dream verdict from techne_dream_emit. Ids no emit could have produced (missing, superseded or archived, repeated, not integers, fewer than two) are refused with `invalid: 1` and a `reason`, and nothing is written. `response` is your JSON verdict object (verdict='connect'|'none'); `group_ids` + `group_hash` come from the emit batch item. A 'connect' verdict queues a low-confidence pending candidate for human review (the basis facts stay live — this is a new derived insight, not a merge); a 'none' verdict writes a keep-memory marker so the group is never re-judged.
 
 ### `techne_conflict_emit`
 
-Contradiction detection pass (techne#213 D1 — coherence layer): find live knowledge pairs that share entities/tags + same type and may contradict each other. Structural selection — NOT similarity (cosine AUROC ~0.59 for contradictions). PREREQUISITE: detection requires a SHARED TAG token between two entries (or an overlapping content word when an entry is untagged) — consistent tagging is a…
+Contradiction detection pass (techne#213 D1 — coherence layer): find live knowledge pairs that share entities/tags + same type and may contradict each other. Structural selection — NOT similarity (cosine AUROC ~0.59 for contradictions). PREREQUISITE: detection requires a SHARED TAG token between two entries (or an overlapping content word when an entry is untagged) — consistent tagging is a prerequisite for contradiction recall, and untagged antonyms in different vocabulary (e.g. 'use postgres' vs 'we switched to sqlite' with no shared tag) will NOT be compared. Returns prompts for YOUR OWN model to judge; answer each with a JSON verdict array (SUPERSEDE/UPDATE/NOOP/DISTINCT) and call techne_conflict_ingest. SUPERSEDE retires the older entry (by event_at) into the newer one, linking the rows via superseded_by with no row minted. UPDATE with new wording proposes a merge of both rows into one carrying it (and both rows' tags); UPDATE without new wording retires the refinement into the canonical entry. Proposals land in the review queue — never auto-applied.
 
 ### `techne_conflict_ingest`
 
-Feed back one conflict verdict from techne_conflict_emit (techne#213). Ids no emit could have produced (a focus or comparison that is missing, superseded or archived, repeated, or not an integer) are refused with `invalid: 1` and a `reason`, and nothing is written. `response` is your JSON verdict array; `focus_id`, `comparison_ids`, and `check_hash` come from the emit batch item. SUPERSEDE →…
+Feed back one conflict verdict from techne_conflict_emit (techne#213). Ids no emit could have produced (a focus or comparison that is missing, superseded or archived, repeated, or not an integer) are refused with `invalid: 1` and a `reason`, and nothing is written. `response` is your JSON verdict array; `focus_id`, `comparison_ids`, and `check_hash` come from the emit batch item. SUPERSEDE → pending 'retire' candidate linking the older entry (by event_at) into the newer survivor (no row minted; operator reviews before promote). UPDATE with new wording → pending 'merge' of the two rows carrying it (faithfulness-gated before promote); without new wording → pending 'retire' of the focus into the canonical entry. NOOP/DISTINCT → discarded markers (group not re-judged unless its membership changes). Nothing auto-applies — sovereignty preserved.
 
 ### `techne_federation_conflict_ingest`
 
-Feed back your verdict on a cross-store contradiction surfaced by techne_recall (techne#222). Use the fields from a federation_conflicts item returned by techne_recall(include_federation_conflicts=true): focus_content, focus_store, focus_event_at, comparison_ids, check_hash. Answer the prompt with a JSON verdict array (same format as techne_conflict_ingest) and pass it as response. SUPERSEDE + team newer → pending 'retire'…
+Feed back your verdict on a cross-store contradiction surfaced by techne_recall (techne#222). Use the fields from a federation_conflicts item returned by techne_recall(include_federation_conflicts=true): focus_content, focus_store, focus_event_at, comparison_ids, check_hash. Answer the prompt with a JSON verdict array (same format as techne_conflict_ingest) and pass it as response. SUPERSEDE + team newer → pending 'retire' candidate targeting the LOCAL row (operator reviews before promote). SUPERSEDE + local newer → discarded informational marker (team is stale; no push to the foreign store — sovereignty preserved). NOOP/DISTINCT → discarded markers. Nothing auto-applies.
 
 ### `techne_memory_claims_emit`
 
-Extract claims from curated memory and judge each against the deed-log using YOUR OWN model (techne#107 PR3 — no API key, no sampling). FIDELITY CAVEAT: the deed-log contains truncated ~500-char summaries — file paths are reliable but claim text is lossy. 'uncorroborated' means no deed evidence found, NOT that the claim is false. Returns the emit dict (prompt + metadata); answer the prompt…
+Extract claims from curated memory and judge each against the deed-log using YOUR OWN model (techne#107 PR3 — no API key, no sampling). FIDELITY CAVEAT: the deed-log contains truncated ~500-char summaries — file paths are reliable but claim text is lossy. 'uncorroborated' means no deed evidence found, NOT that the claim is false. Returns the emit dict (prompt + metadata); answer the prompt with your model and feed the response to techne_memory_claims_ingest. Output is ephemeral — nothing is persisted.
 
 ### `techne_memory_claims_ingest`
 
@@ -143,13 +143,13 @@ Feed back the claim-judgement JSON array from techne_memory_claims_emit. `respon
 
 ### `techne_check_evidence`
 
-Call this before asserting either that you DID something (committed, ran tests, wrote a file) or that PROJECT STATE is a certain way (whether a PR is merged, whether we already do X) — enforces 'no unbacked word'. Deed claims are checked against the observation ledger; state claims are checked against GitHub and our own source (techne#584). State claims are the ones the operator has…
+Call this before asserting either that you DID something (committed, ran tests, wrote a file) or that PROJECT STATE is a certain way (whether a PR is merged, whether we already do X) — enforces 'no unbacked word'. Deed claims are checked against the observation ledger; state claims are checked against GitHub and our own source (techne#584). State claims are the ones the operator has historically had to catch, because conversation has no diff and no suite for a reviewer to read. Returns per-claim backed/unbacked/unverifiable verdicts in your claim order. Advisory — does not block; use unbacked_count > 0 as the flag. Structured claims only; free-text extraction is out of scope. NOTE: commit/tests_green/checks_green/ran_action come from Bash, which is off by default — those return 'unverifiable' (not 'unbacked') unless capture_bash is enabled. 'unverifiable' NEVER means the claim is false — it means the claim could not be established, either because the source was unreadable or because it was read and does not speak to the claim (an absence claim whose anchor is not in the file). Check unverifiable_count before reading 0 unbacked as 'all clear'.
 
 ## Coordination — talk to peer sessions on this machine
 
 ### `techne_send`
 
-Send a message to another Claude Code session on this machine — coordinate without a human router (techne#376). Post to the broadcast channel 'coord' (default; every live session sees it) or address a specific session_id. Your identity defaults to the server's env, which can be STALE (techne#573) — if the call refuses, pass your own 'session_id'. REFLEX: announce here when you claim a git…
+Send a message to another Claude Code session on this machine — coordinate without a human router (techne#376). Post to the broadcast channel 'coord' (default; every live session sees it) or address a specific session_id. Your identity defaults to the server's env, which can be STALE (techne#573) — if the call refuses, pass your own 'session_id'. REFLEX: announce here when you claim a git branch/worktree or are about to commit, and reply when you have unread from a peer.
 
 ### `techne_inbox`
 
@@ -181,15 +181,15 @@ Dismiss a reminder by id so it no longer surfaces. The row is kept as status='do
 
 ### `archivist_search`
 
-What the TEAM knows. Resolves to this instance's own knowledge when the archivist is bound `local`, or to the team store when bound to one — the answer says which. One of techne's four knowledge domains (archivist, librarian, architect, codex), addressable by name. Every answer carries the `binding` it resolved to, so the same call keeps working as the domain grows from a local store into a…
+What the TEAM knows. Resolves to this instance's own knowledge when the archivist is bound `local`, or to the team store when bound to one — the answer says which. One of techne's four knowledge domains (archivist, librarian, architect, codex), addressable by name. Every answer carries the `binding` it resolved to, so the same call keeps working as the domain grows from a local store into a persona or a service. For 'what do we know about X' across all four, use techne_recall instead — it escalates.
 
 ### `librarian_search`
 
-What is WRITTEN DOWN — documents, transcripts and cards. Today that is the operator's own corpus; the role is the question, not the file set. One of techne's four knowledge domains (archivist, librarian, architect, codex), addressable by name. Every answer carries the `binding` it resolved to, so the same call keeps working as the domain grows from a local store into a persona or a service.…
+What is WRITTEN DOWN — documents, transcripts and cards. Today that is the operator's own corpus; the role is the question, not the file set. One of techne's four knowledge domains (archivist, librarian, architect, codex), addressable by name. Every answer carries the `binding` it resolved to, so the same call keeps working as the domain grows from a local store into a persona or a service. For 'what do we know about X' across all four, use techne_recall instead — it escalates.
 
 ### `architect_search`
 
-Architectural PATTERNS — the 'what is worth borrowing' corpus. Same corpus as pattern_search, addressed by the domain name rather than the mechanism. One of techne's four knowledge domains (archivist, librarian, architect, codex), addressable by name. Every answer carries the `binding` it resolved to, so the same call keeps working as the domain grows from a local store into a persona or a…
+Architectural PATTERNS — the 'what is worth borrowing' corpus. Same corpus as pattern_search, addressed by the domain name rather than the mechanism. One of techne's four knowledge domains (archivist, librarian, architect, codex), addressable by name. Every answer carries the `binding` it resolved to, so the same call keeps working as the domain grows from a local store into a persona or a service. With `architect.rerank` set, the top hits are reordered by a cross-encoder and the answer carries a `rerank` field. For 'what do we know about X' across all four, use techne_recall instead — it escalates.
 
 The codex is the fourth domain and it has TWO calls rather than one, because the graph
 answers two different questions: `codex_search` finds a symbol, `codex_blast_radius`
@@ -203,7 +203,7 @@ Search Codex symbols (functions, classes, methods) by name or signature. Require
 
 ### `codex_blast_radius`
 
-Compute the transitive reachability (blast radius) of a Codex symbol. direction defaults to `in`=what reaches this symbol (dependents) — the "what breaks if I change this" impact set; `out`=what this symbol reaches (dependencies). Uses recursive CTE BFS over the call/import graph. tests/fixtures/** nodes are excluded by default (name-collision noise in the v1 name-based edge model; set…
+Compute the transitive reachability (blast radius) of a Codex symbol. direction defaults to `in`=what reaches this symbol (dependents) — the "what breaks if I change this" impact set; `out`=what this symbol reaches (dependencies). Uses recursive CTE BFS over the call/import graph. tests/fixtures/** nodes are excluded by default (name-collision noise in the v1 name-based edge model; set include_fixtures=true to keep them). Scoped to one repo (db-per-repo, techne#209): pass `repo` to pick it, else the server's working directory's repo is used. A direct caller (depth 1, direction in) carries `call_lines`, the lines it calls from. Each node carries `proven`: false means it is reached only by matching a bare call name and may not be a real dependent (techne#606) — see only_proven. Returns the closest `limit` nodes by depth (default 50), with `walked` and `truncated` stating what was cut — a hot symbol's full radius exceeds the response token ceiling. Experimental: the index is built manually and may be stale — re-run `techne codex index` after code changes.
 
 `archivist`, `librarian`, `architect` and `codex` are techne's four knowledge
 domains, and the vocabulary is deliberate: an operator learns these four names in
@@ -212,8 +212,9 @@ local librarian may become a shared one. Every domain
 answer carries the `binding` it resolved to (`absent` / `local` / `store`), so the
 call stays the same while the infrastructure underneath changes.
 
-`techne_recall` remains the default for "what do we know about X" — it escalates
-across all four rungs. The domain calls are for when you already know which function
+`techne_recall` remains the default for "what do we know about X" — it works
+through the four built-in rungs listed below, which don't include the architect or the
+codex. The domain calls are for when you already know which function
 you want. `techne bindings` reports what each name currently resolves to.
 
 ### Choosing what recall searches, and in what order

@@ -2,120 +2,112 @@
 
 Every way to install it, the extras, the container image and what to run after an upgrade.
 
-## Run techne
+## Install
 
-On Debian/Ubuntu, `venv` isn't preinstalled: `sudo apt update && sudo apt install python3-venv`.
+Install the release from PyPI with `pipx`. To work on techne itself, see
+[Install from a clone](#install-from-a-clone).
+
+On Debian/Ubuntu, `pipx` isn't preinstalled: `sudo apt update && sudo apt install pipx` (macOS: `brew install pipx`).
 
 ```bash
-git clone https://github.com/tenishai/techne.git
-cd techne
-python3 -m venv .venv && source .venv/bin/activate
-pip install -e .
+pipx install "tenish-techne[recommended]"
+pipx ensurepath
+```
+
+Now open a new shell. `pipx` puts `techne` in `~/.local/bin`, which is not on PATH in
+the shell you ran `ensurepath` from, so `techne init` there fails with `command not found`.
+In the new shell:
+
+```bash
 techne init
 ```
 
-> **Just want to _run_ techne, not develop it?** Install the release from PyPI — no
-> clone, non-editable, and the Claude Code hook launcher repairs itself on most
-> interpreter changes:
->
-> On Debian/Ubuntu, `pipx` isn't preinstalled: `sudo apt update && sudo apt install pipx` (macOS: `brew install pipx`).
->
-> ```bash
-> pipx install "tenish-techne[recommended]"
-> pipx ensurepath
-> ```
->
-> Now open a new shell. `pipx` puts `techne` in `~/.local/bin`, which is not on PATH in
-> the shell you ran `ensurepath` from, so `techne init` there fails with `command not found`.
-> In the new shell:
->
-> ```bash
-> techne init
-> ```
->
-> **The PyPI name is `tenish-techne`.** The package named `techne` is a different project;
-> `pip install techne` gets you that one. It declares none of the extras below, so pip only
-> warns about them and installs nothing extra.
->
-> `[recommended]` pulls semantic recall + `pip-audit` (`vectors` + `security`). techne does not call `pip-audit` itself; it is there for `shell_guard.audit_install`, a helper you can import.
-> With a vectors backend installed, `techne init` downloads the embedding model once (59 to
-> 87 MB depending on the backend, then cached) so search is semantic from the first session; `--no-vectors` skips it.
-> Drop it for a **core-only** install, or swap in any other set — see the
-> [extras matrix](#extras--what-to-install) for the full possibility space.
->
-> **Semantic recall needs a Python whose `sqlite3` can load extensions.** The python.org
-> and Apple system builds can't, and pipx uses the Python it was installed with. Pick
-> another with `pipx install --python <path-to-python> ...`, or use
-> `uv tool install --managed-python ...`; `techne init` says which case you are in.
->
-> Upgrade later with `pipx install --force "tenish-techne[recommended]"`
-> (a plain `pipx install` on an already-installed techne refuses without `--force`).
->
-> **Upgrading from 0.18.1 or earlier:** the distribution was renamed from `techne` to
-> `tenish-techne` in 0.18.2 (the `techne` command and import are unchanged). pipx keeps
-> the old `techne` environment and its `techne` command, so remove it first, then
-> install, then re-run `techne init` so the hooks point at the new interpreter:
-> `pipx uninstall techne`, the install line above, `techne init`.
->
-> **An upgrade replaces the code and nothing else. Run these afterwards:**
->
-> ```sh
-> techne init              # ONLY init writes the SessionStart hook chain — an upgrade
->                          #   leaves whatever chain was written last. It also rewrites a
->                          #   0.17-or-earlier config.yaml to the sparse form, downloads
->                          #   the embedding model and embeds what is stored, and
->                          #   refreshes the bundled skills, so the next line is
->                          #   belt-and-braces.
-> techne skills install    # for anyone who skipped init (or passed `--no-skills`)
-> techne agents install    # SAME flag, separate command — `--no-skills` skips the research
->                          #   sandbox too, and `skills install` does not bring it back
-> ```
->
-> Run `techne init` **before you change any config key.** A `config.yaml` written by 0.17.0
-> or earlier pinned every key; until init rewrites it, each load un-pins any value that was
-> once a default, so a `false` you type there may not take effect. `techne doctor` and the
-> session-start banner name every such key. See [Configuration](configuration.md#configuration).
->
-> The third line is not belt-and-braces the way the second is. `techne guide investigating`
-> tells an agent to do its web research inside the `research-readonly` sandbox — a
-> definition with WebFetch and WebSearch and nothing else. Without the file that
-> instruction is unenforceable: the agent reaches for a general research agent, which has a
-> shell, and one that can both read attacker-controlled pages and write to the pattern
-> store is one injection away from writing whatever a page tells it to. `techne agents
-> status` reports each definition as unchanged / edited / **widened** / absent, and
-> `widened` is called out separately from `edited` because a sandbox that gained tools is
-> the failure that matters.
->
-> `techne init` reports the embedding step as `Semantic recall ready: embedded N stored
-> row(s).` Run `techne vectors backfill` yourself only if init printed a download failure
-> instead, or you passed `--no-vectors`. That run worked only if it printed a JSON counts
-> block. A `vector search unavailable` line means it embedded nothing and exited 0 — run
-> `techne vectors status` to see whether a backend resolved at all, then re-run
-> `techne vectors backfill` somewhere the model cache can be fetched. The bare command
-> downloads by default; only the SessionStart hook and the container image's entrypoint pass `--no-download`. See the
-> CHANGELOG's Upgrading section.
->
-> **If you ever ran `techne init --posture observe` (or `--posture spool-primary`), pass it
-> again.** `--posture` defaults to `auto` and `init` re-resolves it every run, so a bare
-> `init` can flip a posture you chose — in either direction. It is machine-wide, and `init`
-> reports the resolved state rather than announcing a change.
-> The `git clone` + `pip install -e .` flow above is for **developing** techne (live local edits).
+**The PyPI name is `tenish-techne`.** The package named `techne` is a different project;
+`pip install techne` gets you that one. It declares none of the extras below, so pip only
+warns about them and installs nothing extra.
 
-> **Bundled procedures.** `techne init` also installs two operator procedures as slash
-> commands: **`/self-care`** (hygiene pass — sweep the outbox, prune backups and snapshots,
-> drain the rails, reclaim disk) and **`/techne-promote`** (turn accumulated observations
-> into reviewed knowledge without an API key). They ship *with* techne rather than from a
-> skills marketplace because they drive its CLI and know the store layout of the version
-> they came with — a procedure written for 0.12 can be wrong for 0.15. `techne skills status`
-> shows what you have; a copy you have edited is reported, never silently overwritten.
-> A copy that matches an earlier release byte for byte is recognised as unedited, so
-> `techne skills install` refreshes it rather than keeping it as yours (#1072).
->
-> init also installs two research stubs as Claude Code skills, **`investigate-url`** and
-> **`survey-field`**, in `~/.claude/skills/<name>/SKILL.md`. Each holds one line that loads
-> the matching bundled guide (`techne guide investigating` / `techne guide surveying`), so
-> the procedure lives in one place and the stub cannot drift from it (#1040).
-> Install without any of them via `techne init --no-skills`.
+`[recommended]` pulls semantic recall + `pip-audit` (`vectors` + `security`). techne does not call `pip-audit` itself; it is there for `shell_guard.audit_install`, a helper you can import.
+With a vectors backend installed, `techne init` downloads the embedding model once (59 to
+87 MB depending on the backend, then cached) so search is semantic from the first session; `--no-vectors` skips it.
+Drop it for a **core-only** install, or swap in any other set — see the
+[extras matrix](#extras--what-to-install) for the full possibility space.
+
+**Semantic recall needs a Python whose `sqlite3` can load extensions.** The python.org
+and Apple system builds can't, and pipx uses the Python it was installed with. Pick
+another with `pipx install --python <path-to-python> ...`, or use
+`uv tool install --managed-python ...`; `techne init` says which case you are in.
+
+## Upgrading
+
+Upgrade with `pipx install --force "tenish-techne[recommended]"`
+(a plain `pipx install` on an already-installed techne refuses without `--force`).
+
+**Upgrading from 0.18.1 or earlier:** the distribution was renamed from `techne` to
+`tenish-techne` in 0.18.2 (the `techne` command and import are unchanged). pipx keeps
+the old `techne` environment and its `techne` command, so remove it first, then
+install, then re-run `techne init` so the hooks point at the new interpreter:
+`pipx uninstall techne`, the install line above, `techne init`.
+
+**An upgrade replaces the code and nothing else. Run these afterwards:**
+
+```sh
+techne init              # ONLY init writes the SessionStart hook chain — an upgrade
+                         #   leaves whatever chain was written last. It also rewrites a
+                         #   0.17-or-earlier config.yaml to the sparse form, downloads
+                         #   the embedding model and embeds what is stored, and
+                         #   refreshes the bundled skills, so the next line is
+                         #   belt-and-braces.
+techne skills install    # for anyone who skipped init (or passed `--no-skills`)
+techne agents install    # SAME flag, separate command — `--no-skills` skips the research
+                         #   sandbox too, and `skills install` does not bring it back
+```
+
+Run `techne init` **before you change any config key.** A `config.yaml` written by 0.17.0
+or earlier pinned every key; until init rewrites it, each load un-pins any value that was
+once a default, so a `false` you type there may not take effect. `techne doctor` and the
+session-start banner name every such key. See [Configuration](configuration.md#configuration).
+
+The third line is not belt-and-braces the way the second is. `techne guide investigating`
+tells an agent to do its web research inside the `research-readonly` sandbox — a
+definition with WebFetch and WebSearch and nothing else. Without the file that
+instruction is unenforceable: the agent reaches for a general research agent, which has a
+shell, and one that can both read attacker-controlled pages and write to the pattern
+store is one injection away from writing whatever a page tells it to. `techne agents
+status` reports each definition as unchanged / edited / **widened** / absent, and
+`widened` is called out separately from `edited` because a sandbox that gained tools is
+the failure that matters.
+
+`techne init` reports the embedding step as `Semantic recall ready: embedded N stored
+row(s).` Run `techne vectors backfill` yourself only if init printed a download failure
+instead, or you passed `--no-vectors`. That run worked only if it printed a JSON counts
+block. A `vector search unavailable` line means it embedded nothing and exited 0 — run
+`techne vectors status` to see whether a backend resolved at all, then re-run
+`techne vectors backfill` somewhere the model cache can be fetched. The bare command
+downloads by default; only the SessionStart hook and the container image's entrypoint pass `--no-download`. See the
+CHANGELOG's Upgrading section.
+
+**If you ever ran `techne init --posture observe` (or `--posture spool-primary`), pass it
+again.** `--posture` defaults to `auto` and `init` re-resolves it every run, so a bare
+`init` can flip a posture you chose — in either direction. It is machine-wide, and `init`
+reports the resolved state rather than announcing a change.
+
+## Bundled procedures
+
+`techne init` also installs two operator procedures as slash
+commands: **`/self-care`** (hygiene pass — sweep the outbox, prune backups and snapshots,
+drain the rails, reclaim disk) and **`/techne-promote`** (turn accumulated observations
+into reviewed knowledge without an API key). They ship *with* techne rather than from a
+skills marketplace because they drive its CLI and know the store layout of the version
+they came with — a procedure written for 0.12 can be wrong for 0.15. `techne skills status`
+shows what you have; a copy you have edited is reported, never silently overwritten.
+A copy that matches an earlier release byte for byte is recognised as unedited, so
+`techne skills install` refreshes it rather than keeping it as yours (#1072).
+
+init also installs two research stubs as Claude Code skills, **`investigate-url`** and
+**`survey-field`**, in `~/.claude/skills/<name>/SKILL.md`. Each holds one line that loads
+the matching bundled guide (`techne guide investigating` / `techne guide surveying`), so
+the procedure lives in one place and the stub cannot drift from it (#1040).
+Install without any of them via `techne init --no-skills`.
 
 ## Install from a clone
 

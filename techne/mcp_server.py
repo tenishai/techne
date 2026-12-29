@@ -2112,7 +2112,7 @@ TOOLS = [
                         "problems; backed only when a recognised tool STATED success and "
                         "none stated failure -- tools silent on success return "
                         "'unverifiable', never 'backed'); both of these are "
-                        "'unverifiable' when a file was edited after the last run, "
+                        "'unverifiable' when a file other than a document was edited after the last run, "
                         "'ran_action' (required 'match'), 'wrote_file' (required 'path'). "
                         "STATE types (techne#584): "
                         "'artifact_state' (required 'state' of open/closed/merged, and "

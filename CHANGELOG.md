@@ -21,6 +21,8 @@ All notable changes to techne are documented here. Format loosely follows
 
 - **The `llm` extra installs LiteLLM 1.104.2, not the newest version.** LiteLLM 1.107.0 was published to PyPI with a credential stealer in it, and techne accepted any version from 1.0 up. cabal and daedalus already pin 1.104.2. If you have a newer LiteLLM beside techne, installing the extra moves it back.
 
+- **The docs are easier to use.** The install guide opens with `pipx` and has its own Upgrading section, the reference lists every command under a heading you can link to, and the MCP tools page shows each description whole.
+
 ### Upgrading
 
 - **Restart your Claude Code sessions and MCP server.** Schema v31 is applied when the store is next opened. The next session start then embeds every thread summary once more, because techne can't tell which ones changed after they were embedded. An estimate for 7,250 threads on an Intel Mac is 6 seconds.

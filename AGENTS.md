@@ -136,7 +136,8 @@ takes effect at the *next* session for `per_turn_recall` and `codex_grep_assist`
 at session start) but immediately, on the next tool call, for `capture_bash`,
 `codex_edit_rail` and `codex_reindex_on_edit`. Four more capabilities exist and
 stay opt-in — offer them, do not default them on: `per_turn_seed`,
-`startup_directive`, `capture_read`, and `inbound_recall`. `inbound_recall` stays
+`startup_directive`, `capture_read`, and `inbound_recall`. `techne capabilities`
+does not list `inbound_recall`; `techne doctor` does. It stays
 dormant until `hooks.inbound_recall_floor_vec_distance` is also set, and that floor
 has not been measured for inbound text, so do not invent a value; `techne doctor`
 reports the rail as dormant for that reason.
