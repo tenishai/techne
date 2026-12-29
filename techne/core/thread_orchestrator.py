@@ -7,6 +7,7 @@ unit of continuity — they link across sessions to form a chain of work.
 
 import math
 import re
+import sqlite3
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -322,8 +323,22 @@ def _word_weight(having: int, total: int) -> float:
 
 
 def _link_words(t: Thread) -> list[str]:
+    """The thread's distinct words, one per stem.
+
+    `threads_fts` matches by stem, so "keystore" and "keystores" find the same rows and
+    would count one shared word twice. FTS5 does the stemming here too, to agree with it.
+    """
     text = f"{t.label} {t.summary[:200]}".lower()
-    return sorted({w for w in re.findall(r"[^\W_]+", text) if len(w) >= _MIN_LINK_WORD})
+    words = sorted({w for w in re.findall(r"[^\W_]+", text) if len(w) >= _MIN_LINK_WORD})
+    conn = sqlite3.connect(":memory:")
+    try:
+        conn.execute("CREATE VIRTUAL TABLE w USING fts5(word, tokenize='porter unicode61')")
+        conn.execute("CREATE VIRTUAL TABLE stems USING fts5vocab(w, 'instance')")
+        conn.executemany("INSERT INTO w (rowid, word) VALUES (?, ?)", enumerate(words))
+        first = {r[0] for r in conn.execute("SELECT MIN(doc) FROM stems GROUP BY term")}
+    finally:
+        conn.close()
+    return [words[i] for i in sorted(first)]
 
 
 def link_threads(

@@ -3,10 +3,10 @@ card: arch-card:techne-search-embeddings
 updated: 2026-12-28
 anchor: techne/core/embeddings.py sha=2da544c89a371f410038c2972a353a1d6cefb528
 anchor: techne/core/static_direct.py sha=a70c7baba16383dae6c588849f7abc9cc1058698
-anchor: techne/core/search.py sha=1547425544d89fa6de3a4273822626c07c8b7405
+anchor: techne/core/search.py sha=742a68b3a4ed26c4b03550df0fa943fe9e81bf58
 anchor: techne/core/query_embed.py sha=f6306abfd325ec598128c321a181609ec75d1ba7
 anchor: techne/core/vec_ext.py sha=4de2d7c72a9fcd3f11fd7ed58a5d988e43da1ba4
-anchor: techne/platforms/claude_code/hooks.py sha=8042f8bc2f30abc98e4297a84c3da1c66b60052c
+anchor: techne/platforms/claude_code/hooks.py sha=15747b1989932c8ac5de337714d4da265a3b1d43
 ---
 # search / embeddings — hybrid FTS + vector recall
 

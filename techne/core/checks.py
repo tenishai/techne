@@ -3357,7 +3357,11 @@ def check_vector_coverage(config) -> CheckResult:
     conn = connect(config.db_path)
     try:
         from techne.core.extension_state import get_state
+        from techne.core.vector_status import _BACKFILL_POPULATION, population_count
 
+        # Counted now, not when the swap began: rows stored since are embedded too, and
+        # a total from the start would read "410 of 400" (issue 1225).
+        total_rows = sum(population_count(conn, name) for name in _BACKFILL_POPULATION)
         reembed = get_state(conn, "vec_reembed")
     except Exception:  # noqa: BLE001 — a marker read must never fail a health check
         pass
@@ -3365,7 +3369,6 @@ def check_vector_coverage(config) -> CheckResult:
         conn.close()
     if reembed:
         done = embedded + sum(e for e, _t in sibling_counts.values())
-        total_rows = sum((reembed.get("totals") or {}).values())
         frm, to = reembed.get("from") or {}, reembed.get("to") or {}
         detail = (
             f"re-embedding after backend swap {frm.get('name')}/{frm.get('dim')} -> "

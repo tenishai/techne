@@ -114,7 +114,7 @@ class SourceAdapter(Protocol):
         ...
 
     def stop_watch(self) -> None:
-        """Stop watch and flush any pending debounced events."""
+        """Stop watch and drop any pending debounced events."""
         ...
 
     def health(self) -> bool:

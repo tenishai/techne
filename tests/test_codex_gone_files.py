@@ -140,3 +140,43 @@ def test_the_watcher_follows_deletes_and_renames_and_skips_a_venv(db, repo):
     finally:
         src.stop_watch()
     assert _files(db) == {"pkg/c.py"}
+
+
+def test_the_watcher_tries_a_broken_grammar_again_at_each_edit(db, repo, monkeypatch):
+    """A grammar installed while the watcher runs is picked up at the next edit."""
+    pytest.importorskip("watchdog")
+
+    class Installable(_GrammarCache):
+        installed = True
+        failed = 0
+
+        def _load(self, language):
+            if self.installed:
+                return super()._load(language)
+            self.failed += 1
+            self._langs[language] = None
+
+    grammar = Installable()
+    monkeypatch.setattr(source, "_GRAMMAR", grammar)
+    src = RepoSource(db, repo, languages=["python"], debounce_ms=20)
+    src.initial_walk()
+
+    def names():
+        conn = sqlite3.connect(db)
+        try:
+            return {r[0] for r in conn.execute("SELECT name FROM symbols WHERE file = 'a.py'")}
+        finally:
+            conn.close()
+
+    grammar.installed = False
+    grammar._langs.clear()
+    src.start_watch()
+    try:
+        (repo / "a.py").write_text("def second():\n    return 1\n")
+        assert _wait(lambda: grammar.failed > 0)
+        assert "alpha" in names()
+        grammar.installed = True
+        (repo / "a.py").write_text("def third():\n    return 1\n")
+        assert _wait(lambda: "third" in names()), names()
+    finally:
+        src.stop_watch()

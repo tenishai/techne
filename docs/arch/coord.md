@@ -1,7 +1,7 @@
 ---
 card: arch-card:techne-coord
-updated: 2026-12-23
-anchor: techne/core/coord.py sha=5218fd264b93077e3fa4cecc41499abf5597dc79
+updated: 2026-12-28
+anchor: techne/core/coord.py sha=8fd4988ea559da74fcbe333c6478e4402eb9860f
 ---
 # coord — inter-session mailbox (techne#376)
 
