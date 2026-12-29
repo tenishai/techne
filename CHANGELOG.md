@@ -35,7 +35,7 @@ All notable changes to techne are documented here. Format loosely follows
 
 - **`techne librarian cards list` reports the real number of pending cards**, and `--limit` above 25 works (issue #1452).
 
-- **`techne doctor` and `techne vectors status` describe an unfinished re-embed correctly.** They said search matched words only until it was done. It also finds, by meaning, the rows embedded so far The number of rows to embed now includes rows stored since it began, so it can't read `410 of 400` (issue #1225).
+- **`techne doctor` and `techne vectors status` describe an unfinished re-embed correctly.** They said search matched words only until it was done. It also finds, by meaning, the rows embedded so far. The number of rows to embed now includes rows stored since it began, so it can't read `410 of 400` (issue #1225).
 
 - **The configuration example for `codex_edit_rail_exclude_globs` is valid YAML.** Copying it stopped the config file from loading (issue #1469).
 - **"Tests pass" is no longer backed when code changed after the last run.** `techne_check_evidence` looked only at whether a green run existed. If a file was edited after it, the claim is now `unverifiable` and the answer names the files; the same goes for linters and type checkers. Editing a document (`.md`, `.mdx`, `.rst`, `.adoc`) doesn't count. Files changed through a shell command, such as `sed` or `git checkout`, aren't seen (issue #1474).
