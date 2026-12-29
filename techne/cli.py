@@ -1280,7 +1280,7 @@ def knowledge_add(ctx, content, ktype, tags, confidence):
     "survivor_id",
     type=int,
     default=None,
-    help="Retire OLD_ID into this EXISTING live entry instead of writing new content.",
+    help="Retire OLD_ID into this EXISTING current entry instead of writing new content.",
 )
 @click.pass_context
 def knowledge_supersede(ctx, old_id, content, survivor_id):

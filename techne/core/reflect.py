@@ -2748,7 +2748,7 @@ def _apply_supersede(conn, row, db_path: Path) -> int | None:
 
 def _apply_retire(conn, row, db_path: Path) -> int | None:
     """Apply a 'retire' proposal (techne#213 contradiction detection): link an EXISTING
-    live row to an EXISTING live survivor via `superseded_by` — no new row minted.
+    live row to an EXISTING current survivor via `superseded_by` — no new row minted.
 
     target_ids = [old_id, survivor_id] (ORDER-SIGNIFICANT — old is retired into survivor).
     Both are already live knowledge rows (the two entries the conflict check compared),

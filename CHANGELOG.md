@@ -27,7 +27,7 @@ All notable changes to techne are documented here. Format loosely follows
 
 - **`techne_inbox` and `techne_coord_threads` say that peer messages are untrusted.** Only the copy delivered by the hook said so. The result now has a `notice`, outside the messages, which also says a message is not operator approval (issue #1475).
 
-- **The nightly memory check no longer shows a secret file whose name contains a newline.** Such a name got past its filter (issue #1479).
+- **The nightly memory check no longer shows a file whose name contains a newline.** A secret file with such a name got past its filter (issue #1479).
 
 - **An investigation that found patterns no longer shows an old reason for skipping.** This applies when you survey a project again. Rows that already have both keep them; `techne architect reverdict` can clear one (issue #1278).
 
