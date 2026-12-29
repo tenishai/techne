@@ -497,6 +497,10 @@ def save_threads(
                 "   resume_points = excluded.resume_points,"
                 "   parent_thread_id = COALESCE("
                 "     excluded.parent_thread_id, threads.parent_thread_id),"
+                # The rowid stays, so the old summary's vector does too, until
+                # backfill_vectors sees this flag (issue 1486).
+                "   vec_stale = CASE WHEN excluded.summary = threads.summary"
+                "     THEN threads.vec_stale ELSE 1 END,"
                 "   updated_at = CURRENT_TIMESTAMP"
             )
             parent_id = link_map.get(thread_id)
