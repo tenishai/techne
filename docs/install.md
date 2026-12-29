@@ -169,7 +169,7 @@ helper allows an install unaudited, `watch`/`codex` subcommands are unavailable)
 
 Combine freely — extras compose: `pip install -e ".[vectors,watch,llm]"`. For a
 non-editable install from PyPI, name the extras on the distribution:
-`pipx install "tenish-techne[recommended]"`, or `pipx install "tenish-techne[recommended]==0.22.0"` to pin a release.
+`pipx install "tenish-techne[recommended]"`, or `pipx install "tenish-techne[recommended]==0.23.0"` to pin a release.
 
 **Alpine (musl) note:** `[vectors]` does not install on Alpine on any Python version, because `sqlite-vec` publishes no musl wheel and no source package. Use a Debian-based image such as `python:3.14-slim`, or install without the extra for full-text search only.
 
@@ -217,10 +217,10 @@ is no `latest` tag, so name the version. The image runs the MCP server over stdi
 store is deleted with the container:
 
 ```bash
-docker run -i --rm -v techne-home:/root/.techne ghcr.io/tenishai/techne:v0.22.0
+docker run -i --rm -v techne-home:/root/.techne ghcr.io/tenishai/techne:v0.23.0
 # the CLI, against the same store:
 docker run --rm -v techne-home:/root/.techne --entrypoint techne \
-  ghcr.io/tenishai/techne:v0.22.0 architect search "memory"
+  ghcr.io/tenishai/techne:v0.23.0 architect search "memory"
 ```
 
 The image includes the fastembed model, so search by meaning needs no download. Each time
