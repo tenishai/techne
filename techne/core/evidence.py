@@ -130,8 +130,8 @@ class SuiteEvidence:
     # output was bounded so the failure line may have been dropped rather than
     # never printed. Set per row — see _row_totals_unreliable (techne#438).
     totals_unreliable: bool = False
-    #: Files edited after the last test run, documents excepted. Not empty means a
-    #: green run did not see the code as it is now (issue #1474).
+    #: Files edited after the last test run, documents excepted. Not empty means
+    #: that run, green or not, did not see the code as it is now (issue #1474).
     edited_after: list[str] = field(default_factory=list)
 
 
@@ -164,7 +164,7 @@ class CheckEvidence:
     edited_after: list[str] = field(default_factory=list)
 
 
-#: A file of these types can change after a green run without casting doubt on it.
+#: A file of these types can change after a run without casting doubt on it.
 _DOCUMENT_SUFFIXES = (".md", ".mdx", ".rst", ".txt", ".adoc")
 
 
@@ -1307,13 +1307,15 @@ def check_claims(claims: list[dict], evidence: Evidence) -> list[dict]:
         Backed if ``commits`` is non-empty.  If the optional ``sha`` field is
         given, at least one commit must start with it.
     * ``"tests_green"``
-        Backed if ``tests.suite_green is True``; unbacked if ``False``;
-        unverifiable if ``None`` (no parseable output).
+        Backed if ``tests.suite_green is True`` and no file was edited after the
+        last run; unbacked if ``False``; unverifiable if a file was edited after a
+        green run, or if ``None`` (no parseable output).
     * ``"checks_green"``
         Backed when a recognised verification command (linter, type checker,
         formatter) stated success and none stated failure. ``unverifiable`` when
         one RAN but is silent on success -- the ledger carries no exit status, so
-        silence cannot be distinguished from elided output (techne#939).
+        silence cannot be distinguished from elided output (techne#939) -- and when a
+        file was edited after a tool's last run.
     * ``"ran_action"``  (required field: ``match``)
         Backed if any Bash action contains ``match`` as a substring.
     * ``"wrote_file"``  (required field: ``path``)
