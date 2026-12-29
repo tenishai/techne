@@ -17,6 +17,8 @@ All notable changes to techne are documented here. Format loosely follows
 
 - **The `vectors` extra installs fastembed on Python 3.14 too, except on Macs.** onnxruntime, which fastembed needs, now has 3.14 wheels, but none for Intel Macs or for macOS before 14. The default backend there is still model2vec, so an existing index needs no re-embed; set `search.embedding_backend: fastembed` to use fastembed.
 
+- **The `llm` extra installs LiteLLM 1.104.2, not the newest version.** LiteLLM 1.107.0 was published to PyPI with a credential stealer in it, and techne accepted any version from 1.0 up. cabal and daedalus already pin 1.104.2. If you have a newer LiteLLM beside techne, installing the extra moves it back.
+
 ### Upgrading
 
 - **Restart your Claude Code sessions and MCP server.** Schema v31 is applied when the store is next opened. The next session start then embeds every thread summary once more, because techne can't tell which ones changed after they were embedded.
