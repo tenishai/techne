@@ -6090,9 +6090,9 @@ def vectors_backfill(ctx, do_tags, all_tags, no_download):
     # NO backend_available() GATE HERE (#408). This command is the string
     # `vectors:coverage` hands the operator as its remedy, and an early exit made
     # that remedy do nothing on exactly the install the orphan sweep exists for:
-    # sqlite-vec present, no model. Threads keep rotating rowids and stranding
-    # embeddings whether or not a backend exists, so the doctor kept reporting
-    # dangling rows with no way to clear them. Hoisting the sweep inside
+    # sqlite-vec present, no model. Pruned threads and hard-deleted knowledge
+    # rows strand embeddings whether or not a backend exists, so the doctor kept
+    # reporting dangling rows with no way to clear them. Hoisting the sweep inside
     # backfill_vectors was not enough — a duplicate gate one frame up defeated it.
     #
     # backfill_vectors owns the decision now: it sweeps first (pure SQL, needs the

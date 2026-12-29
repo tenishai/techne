@@ -32,6 +32,11 @@ from techne.core.threads import Thread, _make_generate_fn
 
 MAX_OBS_FOR_PROMPT = 40
 MAX_OBS_CONTENT_CHARS = 200
+#: How a thread longer than MAX_OBS_FOR_PROMPT is sampled (issue #789): this many
+#: rows from its start, up to this many decision-shaped rows from its middle, and the
+#: rest of the budget from its end, where the conclusions are.
+HEAD_OBS_FOR_PROMPT = 10
+MAX_MIDDLE_DECISIONS = 10
 
 # Failure lines rescued from the part of an observation the 200-char head drops
 # (issue #907). A Bash row's head is the command echo; the error that makes it worth
@@ -144,7 +149,8 @@ the claim survives it changing; if it does not, state the rule and drop the
 identifier.
 
 VERIFY BEFORE YOU WRITE "high". The observations above are an index, not
-evidence: only the first part of the thread, each line clipped to its head.
+evidence: a long thread shows only its start, a few decisions from its middle and its
+end, each line clipped to its head.
 Before marking an item "high" when it names a number, an issue or PR, a state,
 or a mechanism, confirm it against the source (the issue, the PR, git log, the
 store). If you cannot confirm it, mark it "medium" and say in the content what
@@ -216,26 +222,49 @@ def _fence(notice: str, open_tag: str, close_tag: str, lines: list[str]) -> str:
     return "\n".join([notice, open_tag, *lines, close_tag])
 
 
+def _select_observations(observations: list[dict]) -> list[int]:
+    """Positions of the rows a prompt shows, in order: all of them up to
+    MAX_OBS_FOR_PROMPT, else the start, the middle's latest decision-shaped rows and
+    the end.
+
+    Only `decision-shaped` gets a reserved share. `fact-shaped` is over half of all
+    captured rows, so preferring it would select almost nothing."""
+    total = len(observations)
+    if total <= MAX_OBS_FOR_PROMPT:
+        return list(range(total))
+    end = MAX_OBS_FOR_PROMPT - HEAD_OBS_FOR_PROMPT
+    decisions = [
+        i
+        for i in range(HEAD_OBS_FOR_PROMPT, total - end)
+        if observations[i].get("kind") == "decision-shaped"
+    ][-MAX_MIDDLE_DECISIONS:]
+    tail_start = total - (end - len(decisions))
+    return [*range(HEAD_OBS_FOR_PROMPT), *decisions, *range(tail_start, total)]
+
+
 def _render_observations(observations: list[dict]) -> str:
     """Render a thread's observations into a numbered, fenced block.
 
-    Numbered from 1 in the order given, so a candidate can cite `[n]`
-    (techne#1405). The fence and its notice live here rather than in
-    PROMPT_TEMPLATE so an operator's prompt override gets them too."""
+    Numbered from 1 by position in the whole thread, so a candidate can cite `[n]`
+    (techne#1405) and a gap in the numbers is a gap in the thread. The fence and its
+    notice live here rather than in PROMPT_TEMPLATE so an operator's prompt override
+    gets them too."""
     if not observations:
         return "(no observations)"
-    chunk = observations[:MAX_OBS_FOR_PROMPT]
     lines = []
-    for n, o in enumerate(chunk, start=1):
+    previous = -1
+    for i in _select_observations(observations):
+        if i - previous > 1:
+            lines.append(f"… ({i - previous - 1} elided)")
+        previous = i
+        o = observations[i]
         tool = _defang_fence(str(o.get("tool_name") or "?"))
         # Part A's inferred kind (techne#33) is the second field — it tells the model
         # which observations are decision-/fact-shaped and worth extracting (techne#19).
         kind = _defang_fence(str(o.get("kind") or ""))
         label = f"{tool}|{kind}" if kind else tool
         content = _defang_fence(_clip_observation(o.get("content") or ""))
-        lines.append(f"[{n}] [{label}] {content}")
-    if len(observations) > MAX_OBS_FOR_PROMPT:
-        lines.append(f"… ({len(observations) - MAX_OBS_FOR_PROMPT} more elided)")
+        lines.append(f"[{i + 1}] [{label}] {content}")
     return _fence(OBS_DATA_NOTICE, OBS_FENCE_OPEN, OBS_FENCE_CLOSE, lines)
 
 
