@@ -258,7 +258,7 @@ Summarizer = Literal["heuristic", "llm"]
 class ThreadConfig:
     min_observations: int = 15
     # Share of a thread's rarity-weighted words another thread must have, 0 to 1.
-    # Measured 2026-12-28 on 7,247 threads: about 39% find a parent at 0.5, and below
+    # Measured 2026-12-28 on 7,250 threads: about 30% find a parent at 0.5, and below
     # 0.4 the best match was mostly an unrelated thread (issue #1432).
     link_threshold: float = 0.5
     stale_after_days: int = 30

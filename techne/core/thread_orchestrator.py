@@ -310,6 +310,16 @@ Session observations ({len(observations)} total, {len(sampled)} shown):
 #: Words too short to say what a thread is about: "10", "py", "md".
 _MIN_LINK_WORD = 3
 
+#: What the shared words must weigh together, in words that only one thread has. The
+#: share alone can't tell: a thread with nothing but common words shares all of them
+#: with everything. Below 1.5 the links on a real store rested on names like `cli.py`.
+_MIN_LINK_WEIGHT = 1.5
+
+
+def _word_weight(having: int, total: int) -> float:
+    """How much sharing a word says, when `having` of `total` threads have it."""
+    return math.log(1 + (total - having + 0.5) / (having + 0.5))
+
 
 def _link_words(t: Thread) -> list[str]:
     text = f"{t.label} {t.summary[:200]}".lower()
@@ -327,6 +337,7 @@ def link_threads(
     The score is the share of the new thread's words the candidate also has, each word
     weighted by how rare it is across all threads: 1.0 has them all, and words every
     label and summary carries ("session", "tools", "bash") count for almost nothing.
+    What is shared must also weigh enough by itself (`_MIN_LINK_WEIGHT`).
     Not FTS5's bm25, which has no fixed scale to put a threshold on (issue #1432).
 
     Returns list of (thread_id, parent_thread_id) tuples.
@@ -348,6 +359,7 @@ def link_threads(
                 (session_id,),
             ).fetchall()
         )
+        floor = _MIN_LINK_WEIGHT * _word_weight(1, total)
         having: dict[str, list[int]] = {}
         for t in new_threads:
             scores: dict[int, float] = {}
@@ -361,8 +373,7 @@ def link_threads(
                             (f'{{label summary}} : "{word}"',),
                         )
                     ]
-                n = len(having[word])
-                weight = math.log(1 + (total - n + 0.5) / (n + 0.5))
+                weight = _word_weight(len(having[word]), total)
                 weight_total += weight
                 for rowid in having[word]:
                     if rowid in candidates:
@@ -371,7 +382,10 @@ def link_threads(
             if scores:
                 # A tie goes to the newer thread.
                 best = max(scores, key=lambda rowid: (scores[rowid], rowid))
-                if scores[best] / weight_total >= config.threads.link_threshold:
+                if (
+                    scores[best] >= floor
+                    and scores[best] / weight_total >= config.threads.link_threshold
+                ):
                     parent_id = candidates[best]
             # Keyed by the id save_threads writes, or the link is lost (techne#165).
             links.append((thread_row_id(session_id, t), parent_id))

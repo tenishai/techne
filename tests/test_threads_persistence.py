@@ -87,6 +87,20 @@ def test_threads_that_share_only_template_words_do_not_link(tmp_path):
     assert _parent(db, *_SIGNING) is None
 
 
+def test_a_thread_with_only_template_words_links_to_nothing(tmp_path):
+    """It shares every word it has with every thread, a score of 1.0 that says nothing."""
+    db = tmp_path / "t.db"
+    grafana = ("Session work (Bash)", "5 observations; tools: bash(5); files: grafana.json")
+    _store_threads(db, [("a", *_MONITOR), ("b", *_SIGNING), ("c", *grafana)])
+    assert _parent(db, "Session work (Bash)", "18 observations; tools: bash(18)") is None
+
+
+def test_a_tie_goes_to_the_newer_thread(tmp_path):
+    db = tmp_path / "t.db"
+    _store_threads(db, [("a", *_SIGNING), ("b", *_MONITOR), ("c", *_SIGNING)])
+    assert _parent(db, *_SIGNING) == "c-1"
+
+
 def test_a_thread_that_continues_another_links_to_the_best_match(tmp_path):
     db = tmp_path / "t.db"
     partial = ("Session work (Bash)", "8 observations; tools: bash(8); files: signing.pem, notes.md")
