@@ -383,7 +383,8 @@ techne prompts                             # the maintenance prompts (reflect, c
                                            # dream), which you can edit; see prompts.md
 techne prompts export                      # write the built-in ones out to edit from
 techne prompts path                        # where your edited ones live
-techne deposit [...]                       # deposit a raw observation into a FOREIGN techne store
+techne deposit --target DIR --session-id ID [...]
+                                           # deposit a raw observation into a FOREIGN techne store
                                            # (cross-store handoff; not the normal capture path)
 ```
 
@@ -448,13 +449,14 @@ techne lesson show                         # the principles exactly as a session
 techne lesson review [--cold-days N]       # what needs attention: failing, unused, too long, unlinked
 techne lesson add RULE [--tier principle|entry] [--body TEXT] [--parent ID]
                                            # add a principle, or an entry under one
-techne lesson link                         # file an entry under a principle
-techne lesson refine                       # reword a principle, grant or charter, keeping its entries
-techne lesson retire                       # stop showing one to the agent
-techne lesson enforced-by                  # name the hook or test that now enforces a principle
-techne lesson grant                        # a standing permission the agent always sees
-techne lesson charter                      # a trust boundary the agent sees and can't change
-techne lesson import                       # load a personal-observations markdown file
+techne lesson link ENTRY_ID PRINCIPLE_ID   # file an entry under a principle
+techne lesson refine KNOWLEDGE_ID RULE     # reword a principle, grant or charter, keeping its entries
+techne lesson retire KNOWLEDGE_ID          # stop showing one to the agent
+techne lesson enforced-by KNOWLEDGE_ID [MECHANISM]
+                                           # name the hook or test that now enforces a principle
+techne lesson grant RULE                   # a standing permission the agent always sees
+techne lesson charter RULE                 # a trust boundary the agent sees and can't change
+techne lesson import PATH                  # load a personal-observations markdown file
 ```
 
 ### Maintenance
@@ -514,7 +516,8 @@ techne doctor                              # subsystem liveness — is techne ac
                                            # hook:pre_compact / hook:post_compact read
                                            # DORMANT ("idle: no compaction since …") when
                                            # nothing has compacted, not STALE (#1075)
-techne watch                               # exits 78 (EX_CONFIG) on a startup precondition
+techne watch PATHS...                      # record file changes under PATHS as they happen;
+                                           # exits 78 (EX_CONFIG) on a startup precondition
                                            # restarting cannot fix — e.g. a missing [watch]
                                            # extra. The shipped systemd unit sets
                                            # RestartPreventExitStatus=78, so it stops on the
@@ -552,7 +555,8 @@ techne librarian show DOC_ID               # full document (the fetch-on-demand 
 techne librarian card CARD_ID              # gist + resolve the document cross-db
 techne librarian cards list [--limit N]    # cards still waiting for a gist
 techne librarian cards emit                # prompts for your agent to write gists (no API key)
-techne librarian cards ingest              # store the gists it wrote
+techne librarian cards ingest RESPONSES_FILE
+                                           # store the gists it wrote
 techne librarian cards gist-transcripts    # build transcript gists from thread labels and dates
 techne librarian doctor                    # cross-db health check: dangling or stale cards
 techne librarian migrate-store             # one-time: move documents techne.db → librarian.db
