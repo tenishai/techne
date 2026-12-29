@@ -112,7 +112,48 @@ def main():
         sys.exit(0)
 
 
+#: The most of a transcript's end this hook reads. Transcripts reach hundreds of MB
+#: and the hook has 5 seconds (issue #1268).
+MAX_TAIL_BYTES = 8 * 1024 * 1024
+
+
+def _tail_lines(path: Path, max_bytes: int = MAX_TAIL_BYTES) -> list[str]:
+    """The whole lines within the last `max_bytes` of `path`."""
+    with path.open("rb") as f:
+        size = f.seek(0, os.SEEK_END)
+        start = max(0, size - max_bytes)
+        # One byte early, so a window that opens exactly on a line keeps that line.
+        f.seek(max(0, start - 1))
+        data = f.read()
+    if start:
+        data = data.partition(b"\n")[2]
+    return [line.decode("utf-8", errors="replace") for line in data.strip().split(b"\n")]
+
+
+def _user_texts(entry: dict) -> list[str]:
+    """What the person typed in a `user` entry; empty for one the host wrote.
+
+    A typed prompt is a plain string or a list of text blocks, and so is text the host
+    injects, so the shape can't tell them apart. The host marks its own: `isMeta` on
+    peer messages, skill bodies and hook feedback, `isCompactSummary` on the summary a
+    compaction leaves behind."""
+    if entry.get("isMeta") or entry.get("isCompactSummary"):
+        return []
+    content = (entry.get("message") or {}).get("content") or []
+    if isinstance(content, str):
+        texts = [content]
+    else:
+        texts = [
+            c.get("text") or "" for c in content if isinstance(c, dict) and c.get("type") == "text"
+        ]
+    stripped = (t.strip() for t in texts)
+    return [t for t in stripped if t and not t.startswith(("<", "[Request interrupted"))]
+
+
 def _parse_transcript(transcript_path: str, max_lines: int = 500) -> dict:
+    """Typed prompts from the transcript's tail; tools and files from its last
+    `max_lines` lines. An agent can work for more than 500 lines on one prompt, so the
+    shorter window often holds no task at all."""
     result = {
         "user_messages": [],
         "files_modified": set(),
@@ -125,8 +166,9 @@ def _parse_transcript(transcript_path: str, max_lines: int = 500) -> dict:
         # Transcripts are JSONL written by Claude Code; always UTF-8. The
         # rest of the codebase pins encoding="utf-8" — match it so this
         # hook doesn't break on a host whose default encoding isn't UTF-8.
-        lines = Path(transcript_path).read_text(encoding="utf-8").strip().split("\n")
-        for line in lines[-max_lines:]:
+        lines = _tail_lines(Path(transcript_path))
+        recent_from = len(lines) - max_lines
+        for n, line in enumerate(lines):
             try:
                 d = json.loads(line)
                 t = d.get("type")
@@ -135,14 +177,9 @@ def _parse_transcript(transcript_path: str, max_lines: int = 500) -> dict:
                     result["git_branch"] = d["gitBranch"]
 
                 if t == "user":
-                    content = d.get("message", {}).get("content", [])
-                    for c in content:
-                        if isinstance(c, dict) and c.get("type") == "text":
-                            text = c.get("text", "").strip()
-                            if text and not text.startswith("<"):
-                                result["user_messages"].append(text[:200])
+                    result["user_messages"].extend(t[:200] for t in _user_texts(d))
 
-                elif t == "assistant":
+                elif t == "assistant" and n >= recent_from:
                     content = d.get("message", {}).get("content", [])
                     for c in content:
                         if isinstance(c, dict) and c.get("type") == "tool_use":

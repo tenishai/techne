@@ -458,7 +458,7 @@ def test_redetect_threads_sync_enqueues_one_per_thread(tmp_path):
 
 def test_redetect_drops_orphan_threads_when_fewer_detected(tmp_path):
     """If redetect produces FEWER threads than were stored, the leftovers must
-    not survive — save_threads is INSERT OR REPLACE on PK, so without an
+    not survive — save_threads is an upsert on id (#797), so without an
     explicit DELETE the old thread_num=2 row would persist."""
     from datetime import datetime, timedelta
 
