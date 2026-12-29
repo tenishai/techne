@@ -4938,7 +4938,7 @@ def library_cards_gist_transcripts(ctx):
 
 
 @library_cards.command("list")
-@click.option("--limit", type=int, default=50)
+@click.option("--limit", type=int, default=50, show_default=True)
 @click.pass_context
 def library_cards_list(ctx, limit):
     """List cards still awaiting a gist (pending)."""
@@ -4946,11 +4946,13 @@ def library_cards_list(ctx, limit):
     if not config.db_path.exists():
         click.echo("techne not initialized. Run: techne init", err=True)
         ctx.exit(1)
-    from techne.core.cards import pending_cards
+    from techne.core.cards import count_pending_cards, pending_cards
 
     rows = pending_cards(config.db_path, limit=limit)
-    click.echo(f"Pending cards: {len(rows)}")
-    for r in rows[:25]:
+    total = count_pending_cards(config.db_path)
+    shown = f" ({len(rows)} shown; --limit {total} shows all)" if len(rows) < total else ""
+    click.echo(f"Pending cards: {total}{shown}")
+    for r in rows:
         click.echo(f"  #{r['id']}  {r['content'][:70]}")
 
 
@@ -5020,6 +5022,12 @@ def architect_ingest(ctx, markdown_file, verdict):
         # byte-identical to what it printed before techne#787 for that case, and
         # names a bullet as a bullet for the new one.
         click.echo(f'skipped {sk["kind"]} "{sk["label"]}": {sk["reason"]}', err=True)
+    for name in counts["no_target"]:
+        click.echo(
+            f'"{name}" names no known target, so `architect applies` will not list it; '
+            "write the heading as `**Where to apply in <target>**`",
+            err=True,
+        )
     # GATED ON "NOTHING LANDED", NOT ON "SOMETHING WAS SKIPPED" (Prudence, #758 round 2).
     # `skipped` only fills for sections that reached `_parse_pattern_body`, which requires
     # exactly `## `. So a file using `# My pattern` with perfect metadata bullets printed
@@ -6224,7 +6232,7 @@ def vectors_status(ctx):
         click.echo(
             f"re-embed in progress: {marker['from']['name']}/{marker['from']['dim']} -> "
             f"{marker['to']['name']}/{marker['to']['dim']} since {marker['started_at']}; "
-            "vector recall is FTS-only until it finishes"
+            "until it finishes, vector recall covers only the rows embedded so far"
         )
     if status["reembed_needed"]:
         click.echo(

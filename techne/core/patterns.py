@@ -389,7 +389,12 @@ def upsert_investigation(
                              THEN excluded.verdict
                              ELSE investigations.verdict END,
                  summary = COALESCE(excluded.summary, investigations.summary),
-                 skip_reason = COALESCE(excluded.skip_reason, investigations.skip_reason),
+                 skip_reason = CASE WHEN excluded.verdict NOT LIKE 'skip%' AND """
+            + _TAKES_NEW_SURVEY
+            + """
+                                 THEN excluded.skip_reason
+                                 ELSE COALESCE(excluded.skip_reason,
+                                               investigations.skip_reason) END,
                  maturity = COALESCE(excluded.maturity, investigations.maturity)""",
             {
                 "id": inv_id,
@@ -1771,7 +1776,7 @@ def export_patterns_md(db_path: Path) -> str:
         "",
         "    **Why interesting**: <the non-obvious design choice / trade-off>.",
         "",
-        "    **Where to apply**: <where in our stack it fits>.",
+        "    **Where to apply in <target>**: <where in that project it fits>.",
         "",
         "    ---",
         "",
@@ -1913,6 +1918,8 @@ def ingest_patterns_md(
         "skipped": [
             {"label": sk.label, "kind": sk.kind, "reason": sk.reason} for sk in parsed.skipped
         ],
+        # Stored, but `architect applies <target>` will never list them (issue #1193).
+        "no_target": [p.name for p in parsed.patterns if not _apply_targets(p.body)],
         "graph": graph,
         **stats(db_path),
     }

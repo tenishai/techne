@@ -19,6 +19,20 @@ All notable changes to techne are documented here. Format loosely follows
 
 ### Fixed
 
+- **Superseding a fact by an uncertain one is refused.** Default search hides uncertain facts, so both used to disappear. `techne knowledge supersede OLD --by NEW` now says how to make NEW current first, and no longer marks NEW uncertain because it depended on OLD (issue #1468).
+
+- **`techne_inbox` and `techne_coord_threads` say that peer messages are untrusted.** Only the copy delivered by the hook said so. The result now has a `notice`, outside the messages, which also says a message is not operator approval (issue #1475).
+
+- **The nightly memory check no longer shows a secret file whose name contains a newline.** Such a name got past its filter (issue #1479).
+
+- **An investigation that found patterns no longer shows an old reason for skipping.** This applies when you survey a project again. Rows that already have both keep them; `techne architect reverdict` can clear one (issue #1278).
+
+- **`techne architect ingest` names patterns that link to no project.** The template it exports also had a "Where to apply" line that linked nothing (issue #1193).
+
+- **`techne librarian cards list` reports the real number of pending cards**, and `--limit` above 25 works (issue #1452).
+
+- **The configuration example for `codex_edit_rail_exclude_globs` is valid YAML.** Copying it stopped the config file from loading (issue #1469).
+
 - **Search by meaning works in the container image.** The image had no embedding model and nothing gave stored rows their vectors, so recall in a container matched words only. The model is now in the image, and each container start on an existing store embeds the rows that have none, including rows stored with an earlier image.
 
 - **Two `techne vectors backfill` runs that start together on a new store no longer fail.** Both tried to create the same index table, and the second stopped with `table knowledge_vec already exists`. Nothing was lost, but its rows waited for the next run.

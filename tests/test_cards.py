@@ -623,3 +623,23 @@ def test_the_repair_redacts_like_the_insert_path_does(db, config):
         "an identical pass re-queued the row for embedding — the comparison is "
         "asymmetric (raw vs redacted) and will never settle"
     )
+
+
+def test_cli_list_counts_every_pending_card_and_prints_up_to_the_limit(db, tmp_path, monkeypatch):
+    """Issue #1452: 60 pending cards were headed "50", and 25 were printed."""
+    from click.testing import CliRunner
+
+    from techne.cli import main
+
+    for n in range(60):
+        url = f"claude-code-transcript:s{n}"
+        upsert_document_card(db, source_url=url, doc_id=n, source_version="v1", title=f"card {n}")
+    monkeypatch.setenv("TECHNE_HOME", str(tmp_path))  # where `db` is
+
+    def run(*args):
+        cmd = ["librarian", "cards", "list", *args]
+        out = CliRunner().invoke(main, cmd, catch_exceptions=False).output
+        return out.splitlines()[0], out.count("\n  #")
+
+    assert run() == ("Pending cards: 60 (50 shown; --limit 60 shows all)", 50)
+    assert run("--limit", "60") == ("Pending cards: 60", 60)

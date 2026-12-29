@@ -3373,7 +3373,7 @@ def check_vector_coverage(config) -> CheckResult:
         detail = (
             f"re-embedding after backend swap {frm.get('name')}/{frm.get('dim')} -> "
             f"{to.get('name')}/{to.get('dim')} (since {reembed.get('started_at')}): "
-            f"{done} of {total_rows} rows embedded; vector recall is FTS-only until done. "
+            f"{done} of {total_rows} rows embedded; vector recall covers only those until it is done. "
         ) + detail
 
     # A live marker means the index is mid-swap even when every unembedded row is still

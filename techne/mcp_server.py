@@ -578,9 +578,11 @@ def _techne_coord_threads(args: dict, config: Config) -> dict:
         raise ValueError(
             "techne_coord_threads: no session_id (pass 'session_id' or set CLAUDE_CODE_SESSION_ID)"
         )
+    threads = coord.threads(config.db_path, sid, limit=args.get("limit", 20))
     return {
         "session_id": sid,
-        "threads": coord.threads(config.db_path, sid, limit=args.get("limit", 20)),
+        **({"notice": coord.PEER_NOTICE} if threads else {}),
+        "threads": threads,
     }
 
 
@@ -596,6 +598,7 @@ def _techne_inbox(args: dict, config: Config) -> dict:
     return {
         "session_id": sid,
         "unread": len(msgs),
+        **({"notice": coord.PEER_NOTICE} if msgs else {}),
         "messages": msgs,
         "live_sessions": coord.live_sessions(exclude_session=sid),
     }

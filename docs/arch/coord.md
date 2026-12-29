@@ -1,7 +1,7 @@
 ---
 card: arch-card:techne-coord
 updated: 2026-12-23
-anchor: techne/core/coord.py sha=dc38c2f9b0ac9dde45e8e28f2bf424f65a8a5097
+anchor: techne/core/coord.py sha=5218fd264b93077e3fa4cecc41499abf5597dc79
 ---
 # coord — inter-session mailbox (techne#376)
 
@@ -42,3 +42,4 @@ INVARIANTS:
 
 API: MCP techne_send / techne_inbox / techne_mark_read / techne_coord_threads; CLI `techne coord`.
 CONSUMERS: every live session sharing techne.db; MCP SERVER_INSTRUCTIONS tell agents to announce branch/commit intent on 'coord' (reflex).
+- EVERY MESSAGE AN AGENT READS CARRIES `coord.PEER_NOTICE` (issue #1475), outside the message's own text: the hook puts it before the block, and `techne_inbox` and `techne_coord_threads` return it as `notice`, before the messages. A new way to show a message needs it too.

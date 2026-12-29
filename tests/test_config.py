@@ -1,5 +1,6 @@
 """Tests for Config platform field type enforcement."""
 
+import re
 from pathlib import Path
 from typing import get_args
 
@@ -558,3 +559,13 @@ def test_a_partial_hooks_section_inherits_every_default(tmp_path):
     cfg_file = tmp_path / "config.yaml"
     cfg_file.write_text("hooks:\n  post_tool_use: true\n")
     assert asdict(Config.load(cfg_file).hooks) == asdict(HookConfig())
+
+
+def test_every_yaml_example_in_the_configuration_doc_parses():
+    """Issue #1469: an unquoted `*/tests/*` is a YAML alias, so a copied example broke the
+    config file."""
+    doc = Path(__file__).parent.parent / "docs" / "configuration.md"
+    blocks = re.findall(r"^```yaml\n(.*?)^```$", doc.read_text(encoding="utf-8"), re.M | re.S)
+    assert len(blocks) >= 5
+    for block in blocks:
+        yaml.safe_load(block)

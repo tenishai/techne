@@ -18,6 +18,7 @@ from techne.core.patterns import (
     add_pattern,
     applies_of,
     backfill_graph,
+    export_patterns_md,
     get_investigation,
     patterns_for_target,
     reason_cites_evidence,
@@ -221,6 +222,23 @@ def test_set_verdict_keeps_the_reason_by_default(db):
     )
 
 
+def test_a_new_survey_that_found_patterns_drops_the_old_skip_reason(db):
+    """Issue #1278: the row said `patterns-only` and gave a reason for skipping."""
+    url = _skip(db)
+    upsert_investigation(
+        db, url=url, surveyed_at="2026-08-01", verdict="patterns-only",
+        overwrite_verdict=False, clears_skip=True,
+    )  # fmt: skip
+    row = get_investigation(db, url=url)
+    assert (row["verdict"], row["skip_reason"]) == ("patterns-only", None)
+
+
+def test_a_second_skip_without_a_reason_keeps_the_first_one(db):
+    url = _skip(db)
+    upsert_investigation(db, url=url, surveyed_at="2026-08-01", verdict="skip-with-flag")
+    assert get_investigation(db, url=url)["skip_reason"] == "judged against one project only"
+
+
 def test_set_verdict_replaces_or_clears_the_reason_and_keeps_the_date(db):
     url = _skip(db)
     set_verdict(db, url=url, verdict="skip-with-flag", reason="covered by [[X]]")
@@ -286,3 +304,29 @@ def test_cli_tag_applies_prints_the_result(home, cli_db):
     r = _cli(home, "architect", "tag", a, "--applies", "nope")
     assert r.exit_code == 1
     assert "not a configured target" in r.output
+
+
+# --- a pattern that names no target (#1193) ----------------------------------
+
+
+def _pattern_md(where):
+    return (
+        "## Lease renewal\n\n- **Source**: https://x.invalid/r — a.py @ abc\n"
+        f"- **Surveyed**: 2026-12-01\n\nIt renews.\n\n{where}: the lock.\n"
+    )
+
+
+def test_cli_ingest_names_a_pattern_that_will_link_to_nothing(home, cli_db, tmp_path):
+    md = tmp_path / "p.md"
+    md.write_text(_pattern_md("**Where to apply**"))
+    r = _cli(home, "architect", "ingest", str(md))
+    assert r.exit_code == 0, r.output
+    assert '"Lease renewal" names no known target' in r.output
+
+    md.write_text(_pattern_md("**Where to apply in techne**"))
+    assert "names no known target" not in _cli(home, "architect", "ingest", str(md)).output
+
+
+def test_the_exported_template_links_a_target_once_filled_in(db):
+    line = next(ln for ln in export_patterns_md(db).splitlines() if "Where to apply" in ln)
+    assert _apply_targets(line.replace("<target>", "techne"), allowed={"techne"}) == ["techne"]
