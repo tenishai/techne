@@ -6851,6 +6851,8 @@ def evidence_cmd(ctx, session_id, since):
         if t.errors is not None:
             parts.append(f"errors={t.errors}")
         tests_str = f"{'GREEN' if t.suite_green else 'RED'} ({', '.join(parts)})"
+        if t.suite_green and t.edited_after:
+            tests_str += f"; {len(t.edited_after)} file(s) edited after the last run"
     click.echo(f"Tests: {tests_str}")
 
 

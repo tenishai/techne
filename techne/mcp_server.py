@@ -3214,6 +3214,7 @@ def _techne_check_evidence(args: dict, config: Config) -> dict:
                 "failed": ev.tests.failed,
                 "errors": ev.tests.errors,
                 "suite_green": ev.tests.suite_green,
+                "edited_after": ev.tests.edited_after,
             },
         },
         "verdicts": verdicts,

@@ -130,6 +130,9 @@ class SuiteEvidence:
     # output was bounded so the failure line may have been dropped rather than
     # never printed. Set per row — see _row_totals_unreliable (techne#438).
     totals_unreliable: bool = False
+    #: Files edited after the last test run, documents excepted. Not empty means a
+    #: green run did not see the code as it is now (issue #1474).
+    edited_after: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -157,6 +160,28 @@ class CheckEvidence:
     #: one not -- so a name filter over `unreadable` cannot say who actually spoke.
     failed: list[str] = field(default_factory=list)
     passed: list[str] = field(default_factory=list)
+    #: Files edited after some tool in `passed` last ran, documents excepted.
+    edited_after: list[str] = field(default_factory=list)
+
+
+#: A file of these types can change after a green run without casting doubt on it.
+_DOCUMENT_SUFFIXES = (".md", ".mdx", ".rst", ".txt", ".adoc")
+
+
+def _edited_after(edits: dict[str, int], position: int | None) -> list[str]:
+    """Files whose last edit came after row `position`, documents excepted."""
+    if position is None:
+        return []
+    return [
+        path
+        for path, at in edits.items()
+        if at > position and not path.lower().endswith(_DOCUMENT_SUFFIXES)
+    ]
+
+
+def _name_files(paths: list[str], limit: int = 5) -> str:
+    more = f" and {len(paths) - limit} more" if len(paths) > limit else ""
+    return ", ".join(paths[:limit]) + more
 
 
 @dataclass
@@ -991,14 +1016,14 @@ def query_turn_evidence(
             rows = conn.execute(
                 """SELECT tool_name, content FROM observations
                    WHERE session_id = ? AND timestamp > ?
-                   ORDER BY timestamp""",
+                   ORDER BY timestamp, id""",
                 (session_id, since_iso),
             ).fetchall()
         else:
             rows = conn.execute(
                 """SELECT tool_name, content FROM observations
                    WHERE session_id = ?
-                   ORDER BY timestamp""",
+                   ORDER BY timestamp, id""",
                 (session_id,),
             ).fetchall()
     finally:
@@ -1024,8 +1049,12 @@ def query_turn_evidence(
     check_failed: list[str] = []
     check_passed: list[str] = []
     check_results: list[bool] = []
+    # Row positions, so a green result can be compared with what was edited after it.
+    edits: dict[str, int] = {}
+    last_test_run: int | None = None
+    last_check_pass: dict[str, int] = {}
 
-    for row in rows:
+    for position, row in enumerate(rows):
         tool_name: str = row[0] or ""
         content: str = row[1] or ""
 
@@ -1039,6 +1068,8 @@ def query_turn_evidence(
             first_line = content.split("\n", 1)[0]
             if first_line.startswith("Wrote: "):
                 path = first_line[len("Wrote: ") :].strip()
+                if path:
+                    edits[path] = position
                 if path and path not in artifacts_seen:
                     artifacts.append(path)
                     artifacts_seen.add(path)
@@ -1048,6 +1079,8 @@ def query_turn_evidence(
             first_line = content.split("\n", 1)[0]
             if first_line.startswith("Edited: "):
                 path = first_line[len("Edited: ") :].strip()
+                if path:
+                    edits[path] = position
                 if path and path not in artifacts_seen:
                     artifacts.append(path)
                     artifacts_seen.add(path)
@@ -1100,6 +1133,8 @@ def query_turn_evidence(
                         bucket = check_failed if outcome is False else check_passed
                         if head not in bucket:
                             bucket.append(head)
+                        if outcome:
+                            last_check_pass[head] = position
 
             # SHAs are scanned across the WHOLE row, not just the output half.
             # _GIT_SHA_RE requires brackets, so it cannot be tripped by ordinary
@@ -1134,6 +1169,7 @@ def query_turn_evidence(
             p, f, e = _parse_test_output(output_text)
             if p is not None or f is not None or e is not None:
                 saw_test_output = True
+                last_test_run = position
                 # Judged PER ROW, never across the window. `passed`/`failed` are
                 # max()'d over all rows, so asking "was anything cut?" of the union
                 # lets an intact row vouch for a bounded one: a 3-test `cargo test`
@@ -1229,6 +1265,8 @@ def query_turn_evidence(
             unreadable=check_unreadable,
             failed=check_failed,
             passed=check_passed,
+            # The oldest of the tools' last passes: each vouches only for what it saw.
+            edited_after=_edited_after(edits, min(last_check_pass.values(), default=None)),
         ),
         tests=SuiteEvidence(
             passed=passed,
@@ -1236,6 +1274,7 @@ def query_turn_evidence(
             errors=errors,
             suite_green=suite_green,
             totals_unreliable=totals_unreliable,
+            edited_after=_edited_after(edits, last_test_run),
         ),
         observation_count=observation_count,
         bash_captured=bash_captured,
@@ -1360,7 +1399,13 @@ def check_claims(claims: list[dict], evidence: Evidence) -> list[dict]:
 
         elif claim_type == "tests_green":
             t = evidence.tests
-            if t.suite_green is True:
+            if t.suite_green is True and t.edited_after:
+                status = "unverifiable"
+                detail = (
+                    f"Tests were green (passed={t.passed}), but these files were edited after "
+                    f"the last run: {_name_files(t.edited_after)}. Run them again."
+                )
+            elif t.suite_green is True:
                 status = "backed"
                 detail = f"Tests green: passed={t.passed}, failed={t.failed}, errors={t.errors}."
             elif t.suite_green is False:
@@ -1402,7 +1447,13 @@ def check_claims(claims: list[dict], evidence: Evidence) -> list[dict]:
             # one round, and the precedence fix restored it. Getting provenance
             # wrong in the comment whose job is provenance is its own small version
             # of the defect this block is about.
-            if c.green is True:
+            if c.green is True and c.edited_after:
+                status = "unverifiable"
+                detail = (
+                    f"{', '.join(c.passed)} reported no problems, but these files were edited "
+                    f"after that: {_name_files(c.edited_after)}. Run the checks again."
+                )
+            elif c.green is True:
                 status = "backed"
                 detail = (
                     f"Verification clean: {', '.join(c.passed or c.tools)} reported no problems."
