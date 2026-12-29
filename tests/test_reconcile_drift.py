@@ -78,7 +78,9 @@ def test_fresh_db_is_current_version(db):
         # self-lessons. A new table only; nothing backfilled.
         # Bumped 29 -> 30 for techne#689: sessions.tokens_* + usage_updated_at,
         # nullable and not backfilled by the migration (`techne usage-backfill`).
-        assert v == SCHEMA_VERSION == 30
+        # Bumped 30 -> 31 for issue 1486: threads.vec_stale, default 1, so every existing
+        # thread is embedded once more.
+        assert v == SCHEMA_VERSION == 31
         # Fresh DB already has the correct (tags/kind) triggers.
         sql = conn.execute(
             "SELECT sql FROM sqlite_master WHERE name='observations_ai'"

@@ -273,10 +273,10 @@ def test_a_language_limited_run_does_not_discharge_the_debt(tmp_path):
 
 
 def test_a_file_that_yields_no_symbols_does_not_discharge_the_debt(tmp_path, monkeypatch):
-    """The other half of the same finding: `_index_file` returns 0 WITHOUT raising
-    when the grammar is absent. The delete rolls back, the file keeps its
-    pre-migration rows, and `failed` stays 0 — so "nothing raised" cannot be the
-    discharge condition."""
+    """The other half of the same finding: `_index_file` can return 0 WITHOUT raising
+    (an unreadable file does; so did a missing grammar until techne#1254). The file
+    keeps its pre-migration rows and `failed` stays 0 — so "nothing raised" cannot be
+    the discharge condition."""
     from techne.codex import source as src_mod
 
     root = _repo(tmp_path)
@@ -292,7 +292,7 @@ def test_a_file_that_yields_no_symbols_does_not_discharge_the_debt(tmp_path, mon
     conn.commit()
     conn.close()
 
-    # Grammar absent: the real path returns ([], []) before any insert.
+    # Stands in for any parse that yields nothing and raises nothing.
     monkeypatch.setattr(src_mod, "_parse_file", lambda *a, **k: ([], []))
     src, total = _index(db, root)
     assert total == 0 and src.last_failed == 0, (

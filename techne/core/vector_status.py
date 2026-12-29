@@ -67,8 +67,8 @@ class VectorChannelStatus(TypedDict):
 
 
 #: vec table -> (base table, id column, extra predicate). MIRRORS the population
-#: `search.backfill_vectors` selects: live knowledge that is missing OR vec_stale,
-#: and every observation / thread row missing from its vec table. If backfill's
+#: `search.backfill_vectors` selects: live knowledge and threads that are missing OR
+#: vec_stale, and every observation missing from its vec table. If backfill's
 #: predicate changes, change this with it, or `backfill needed` lies again.
 _BACKFILL_POPULATION = {
     "threads_vec": ("threads", "rowid", ""),
@@ -100,7 +100,7 @@ def _unembedded_count(conn: sqlite3.Connection, vec_table: str) -> int:
     try:
         conn.execute(f"SELECT 1 FROM {vec_table}_rowids LIMIT 1")
         missing = f"{id_col} NOT IN (SELECT rowid FROM {vec_table}_rowids)"
-        where.append(f"({missing} OR vec_stale = 1)" if base == "knowledge" else missing)
+        where.append(f"({missing} OR vec_stale = 1)" if base != "observations" else missing)
     except sqlite3.OperationalError:
         pass  # no vec table yet: every eligible row is unembedded
     clause = f" WHERE {' AND '.join(where)}" if where else ""
