@@ -134,15 +134,20 @@ def _around(body: str, text: str) -> str:
     )
 
 
+#: One row of `git grep -z -n origin/main`: "origin/main:<path>\\0<line>\\0<text>\\n".
+_GREP_ROW = re.compile(r"origin/main:([^\0]*)\0(\d+)\0([^\n]*)(?:\n|\Z)")
+
+
 def _repo_text(req: dict, allowed: Allowed) -> tuple[str, str]:
     name, folder = _repo(req, allowed)
     text, path = _word(req, "text"), _inside_repo(_word(req, "path", needed=False))
     # -z: without it git quotes unusual names, and a ":" in one looks like its end.
     argv = ["git", "-C", folder, "grep", "-z", "-n", "-I", "-F", "-e", text, "origin/main", "--"]
-    found = _run(argv + ([path] if path else []), ok_codes=(0, 1)).split("\n")
-    # "origin/main:<path>\0<line>\0<text>"
-    rows = [r.removeprefix("origin/main:").split("\0", 2) for r in found]
-    shown = [":".join(r) for r in rows if len(r) == 3 and not _is_secret(r[0])]
+    found = _run(argv + ([path] if path else []), ok_codes=(0, 1))
+    # A path may hold a newline, which -z does not quote, so read up to the NUL, not by
+    # line, and never show such a file: no check can name it.
+    rows = _GREP_ROW.findall(found)
+    shown = [":".join(r) for r in rows if "\n" not in r[0] and not _is_secret(r[0])]
     where = f"{name} at origin/main" + (f", {path}" if path else "")
     # Count only what is shown: a count that includes refused files would answer a guess about them.
     if not shown:

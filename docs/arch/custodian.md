@@ -3,7 +3,7 @@ card: arch-card:techne-custodian
 updated: 2026-12-27
 anchor: techne/core/custodian.py sha=25cad6fb522cf8404c52cb8fe0cc16ad4e6b3b94
 anchor: techne/core/revise.py sha=4428aacdcbae59b1d57fae9836e92ebc6aa6f8bb
-anchor: techne/core/revise_checks.py sha=786ab04cd01ffb25451d2316b6c27ed2b814a6dd
+anchor: techne/core/revise_checks.py sha=c7ffc8fb97e398ce12f0b45df86d31330cd1b62a
 anchor: techne/core/revise_pairs.py sha=e92d0b6cc17aa585230f70d3f2b0ff34652129e7
 anchor: techne/core/revise_run.py sha=8b73a2abdca3f2fff6f94020133f601d77b031db
 ---

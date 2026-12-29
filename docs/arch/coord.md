@@ -1,7 +1,7 @@
 ---
 card: arch-card:techne-coord
 updated: 2026-12-23
-anchor: techne/core/coord.py sha=dc38c2f9b0ac9dde45e8e28f2bf424f65a8a5097
+anchor: techne/core/coord.py sha=5218fd264b93077e3fa4cecc41499abf5597dc79
 ---
 # coord — inter-session mailbox (techne#376)
 
@@ -40,5 +40,6 @@ INVARIANTS:
 - **A BARE `mark_read` MARKS ONLY WHAT THE READER HAS BEEN SHOWN (techne#1243).** It used to mark everything unread at call time. Injected messages carried no ids, so agents called it bare, and a message a peer sent during the agent's think time was marked read without ever being injected or listed. `inbox()` (which the post_tool_use injection reads through) records a per-reader high-water mark `coord:seen:<reader_key>` in `extension_state`; a bare call marks unread ids at or below it, except those in its `skipped` list (broadcasts left out for their age, techne#1461). That is exact because ids are monotonic and every other unread id below the mark was in an earlier result. No mark means nothing is marked, which is also what a pruned mark (7-day TTL, shared with `coord:surfaced:*`) degrades to. The injection now renders `(#id)` and names the ids in its `techne_mark_read` instruction.
 - THE DURABLE KEY COSTS TWO THINGS, both deliberate: a recycled name inherits the previous holder's receipts (the name denotes a persistent ROLE, which is what makes it stable enough to key on), and an unnamed session keeps the old re-read-everything behaviour (no `-n`, no durable identity to offer).
 
-API: MCP techne_send / techne_inbox / techne_mark_read / techne_coord_threads; CLI `techne coord`.
+API: MCP techne_send / techne_inbox / techne_mark_read / techne_coord_threads. No CLI command shows messages.
 CONSUMERS: every live session sharing techne.db; MCP SERVER_INSTRUCTIONS tell agents to announce branch/commit intent on 'coord' (reflex).
+- EVERY MESSAGE AN AGENT READS CARRIES `coord.PEER_NOTICE` (issue #1475), outside the message's own text: the hook puts it before the block, and `techne_inbox` and `techne_coord_threads` return it as `notice`, before the messages. A new way to show a message needs it too.

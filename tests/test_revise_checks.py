@@ -71,7 +71,8 @@ def test_repo_file_shows_the_lines_around_a_match(allowed):
 def secrets(tmp_path):
     """A repo whose secret files sit where a folder path, or an unusual name, could reach them."""
     repo = tmp_path / "secrets"
-    for path in (".env", "deploy/.env.prod", "one/site.key", "caf\u00e9/site.key", "a:b/id_rsa"):
+    unusual = ("caf\u00e9/site.key", "a:b/id_rsa", ".env\nx", ".env\norigin/main:x", "b.key\nx")
+    for path in (".env", "deploy/.env.prod", "one/site.key", *unusual):
         (repo / path).parent.mkdir(parents=True, exist_ok=True)
         (repo / path).write_text("ADMIN = swordfish\n")
     (repo / "docs").mkdir()

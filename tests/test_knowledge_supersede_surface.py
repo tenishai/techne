@@ -21,9 +21,12 @@ from techne.core.knowledge import (
     _declared_targets_with_ambiguity,
     declared_targets,
     find_declared_supersessions,
+    mark_uncertain,
     retire,
     store,
+    supersede,
 )
+from techne.core.search import search
 from techne.mcp_server import handle_request
 
 
@@ -179,6 +182,36 @@ def test_retire_refuses_an_archived_survivor(cfg):
     with pytest.raises(ValueError, match="archived"):
         retire(cfg.db_path, old, survivor)
     assert _row(cfg.db_path, old)["superseded_by"] is None
+
+
+def _found(db, query):
+    return {r["id"] for r in search(db, query, table="knowledge")}
+
+
+def test_retire_refuses_an_uncertain_survivor_and_the_way_forward_works(cfg):
+    """Issue #1468: the old fact was superseded and the new one hidden, so neither showed."""
+    old = store(cfg.db_path, "the gateway listens on 9500")
+    survivor = store(cfg.db_path, "the gateway listens on 9600")
+    mark_uncertain(cfg.db_path, survivor)
+    with pytest.raises(ValueError, match=f"knowledge supersede {survivor} "):
+        retire(cfg.db_path, old, survivor)
+    assert _found(cfg.db_path, "gateway") == {old}
+
+    checked = supersede(cfg.db_path, survivor, "the gateway listens on 9600")
+    retire(cfg.db_path, old, checked)
+    assert _found(cfg.db_path, "gateway") == {checked}
+
+
+def test_retire_leaves_a_survivor_that_depended_on_the_old_entry_current(cfg):
+    old = store(cfg.db_path, "the gateway listens on 9500")
+    survivor = store(cfg.db_path, "the gateway listens on 9600")
+    other = store(cfg.db_path, "the probe calls the gateway on 9500")
+    _add_dep(cfg.db_path, survivor, old)
+    _add_dep(cfg.db_path, other, old)
+    retire(cfg.db_path, old, survivor)
+    assert _row(cfg.db_path, survivor)["status"] == "current"
+    assert _row(cfg.db_path, other)["status"] == "uncertain"
+    assert _found(cfg.db_path, "gateway") == {survivor}
 
 
 # --------------------------------------------------------------- store(supersedes=...) (#887)

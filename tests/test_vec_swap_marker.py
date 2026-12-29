@@ -1,7 +1,8 @@
 """techne#1049 — a backend swap empties the vec tables; say so, and never rank in the wrong space.
 
 `_ensure_vec_backend_identity` drops the vec tables on a swap and `backfill_vectors`
-refills them. Until it finishes, vector recall is FTS-only. These tests pin the three
+refills them. Until it
+finishes, vector recall covers only the rows embedded so far. These tests pin the three
 pieces that make that window visible: the `vec_reembed` marker, `vectors:coverage`
 naming it, and the query path refusing an index another backend built.
 """

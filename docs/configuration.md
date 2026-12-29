@@ -121,7 +121,7 @@ hooks:
                               #   applies on the next edit; no 'techne init' needed.
   codex_edit_rail_min_deps: 3 # min transitive dependents before the edit rail fires (skip leaf edits)
   codex_edit_rail_limit: 10   # max dependents injected per edit (closest-first by depth)
-  codex_edit_rail_exclude_globs: [tests/*, */tests/*, test_*.py, ...]  # test files the rail never injects (#406)
+  codex_edit_rail_exclude_globs: ["tests/*", "*/tests/*", "test_*.py"]  # test files the rail never injects (#406); the default has more
   codex_reindex_on_edit: true # default on (#301, #1020): reindexes just the edited file, so the
                               #   two codex rails above don't answer from a graph gone stale
                               #   mid-session. Checked inside PostToolUse; applies on the next edit.

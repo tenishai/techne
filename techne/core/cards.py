@@ -234,11 +234,21 @@ def fill_card_summary(db_path: Path, card_id: int, summary: str) -> bool:
         conn.close()
 
 
+_PENDING = "FROM knowledge WHERE type = ? AND superseded_by IS NULL AND tags LIKE '%pending%'"
+
+
+def count_pending_cards(db_path: Path) -> int:
+    conn = connect(db_path)
+    try:
+        return conn.execute(f"SELECT COUNT(*) {_PENDING}", (CARD_TYPE,)).fetchone()[0]
+    finally:
+        conn.close()
+
+
 def pending_cards(db_path: Path, limit: int = 100, source_prefix: str | None = None) -> list[dict]:
     """Active cards still awaiting an agent-written gist (the emit work-list).
     `source_prefix` filters by pointer prefix (e.g. 'docs:' or 'claude-code-')."""
-    sql = """SELECT id, content, source, tags FROM knowledge
-             WHERE type = ? AND superseded_by IS NULL AND tags LIKE '%pending%'"""
+    sql = f"SELECT id, content, source, tags {_PENDING}"
     params: list = [CARD_TYPE]
     if source_prefix:
         sql += " AND source LIKE ?"

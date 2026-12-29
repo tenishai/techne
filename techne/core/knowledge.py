@@ -484,7 +484,7 @@ def _retire_in_conn(conn, old_id: int, survivor_id: int) -> int:
             "retire the latest revision instead"
         )
     survivor = conn.execute(
-        "SELECT superseded_by FROM knowledge WHERE id = ?", (survivor_id,)
+        "SELECT superseded_by, status FROM knowledge WHERE id = ?", (survivor_id,)
     ).fetchone()
     if survivor is None:
         raise ValueError(f"Survivor knowledge entry {survivor_id} not found")
@@ -492,6 +492,14 @@ def _retire_in_conn(conn, old_id: int, survivor_id: int) -> int:
         raise ValueError(
             f"Survivor {survivor_id} is itself superseded by {survivor['superseded_by']}; "
             "retire into a live entry"
+        )
+    # Default search hides an archived or uncertain row, so retiring into one would
+    # leave neither fact findable (issue #1468).
+    if survivor["status"] != "current":
+        raise ValueError(
+            f"Survivor {survivor_id} is {survivor['status']}, so default search does not show "
+            "it. If it is right, write it again as a current entry "
+            f'(`techne knowledge supersede {survivor_id} "<content>"`) and retire into that'
         )
     # Atomic liveness guard (techne#390), mirroring _supersede_in_conn: the Python
     # check above is a read→write TOCTOU for callers not under BEGIN IMMEDIATE, so
@@ -513,7 +521,7 @@ def _retire_in_conn(conn, old_id: int, survivor_id: int) -> int:
         )
     # #117 cascade — identical to _supersede_in_conn: live dependents of the retired
     # entry go `uncertain` until reconfirmed. The survivor is NOT auto-propagated.
-    _cascade_uncertain(conn, old_id)
+    _cascade_uncertain(conn, old_id, keep=survivor_id)
     return survivor_id
 
 
@@ -526,19 +534,10 @@ def retire(db_path: Path, old_id: int, survivor_id: int) -> int:
     new revision (supersede()) would duplicate the survivor's content, so this only
     repoints the loser and runs the #117 cascade. Returns *survivor_id*.
 
-    Refuses an ARCHIVED survivor as well as a superseded one: retiring a live row
-    into a row recall no longer injects would drop the fact from default context
-    entirely. `_retire_in_conn` checks only `superseded_by`, so the check is here.
     """
     conn = connect(db_path)
     try:
         conn.execute("BEGIN IMMEDIATE")
-        row = conn.execute("SELECT status FROM knowledge WHERE id = ?", (survivor_id,)).fetchone()
-        if row is not None and row["status"] == "archived":
-            raise ValueError(
-                f"Survivor {survivor_id} is archived; retire into a live entry "
-                f"(`techne knowledge unarchive {survivor_id}` first if it should be live)"
-            )
         result = _retire_in_conn(conn, old_id, survivor_id)
         conn.commit()
         return result
@@ -959,15 +958,17 @@ def _add_dep_in_conn(conn, dependent_id: int, trigger_id: int, kind: str = "deri
     )
 
 
-def _cascade_uncertain(conn, trigger_id: int) -> int:
+def _cascade_uncertain(conn, trigger_id: int, *, keep: int | None = None) -> int:
     """Flip live (non-superseded, currently-current) dependents of *trigger_id* to
-    `uncertain`. Operates on a caller-owned connection so supersede() can run it in
+    `uncertain`, except *keep*: the row a retire has just named as the one that stands.
+    Operates on a caller-owned connection so supersede() can run it in
     its own transaction. Returns the count changed."""
     cur = conn.execute(
         """UPDATE knowledge SET status = 'uncertain', updated_at = CURRENT_TIMESTAMP
            WHERE superseded_by IS NULL AND status = 'current'
-             AND id IN (SELECT dependent_id FROM knowledge_deps WHERE trigger_id = ?)""",
-        (trigger_id,),
+             AND id IN (SELECT dependent_id FROM knowledge_deps WHERE trigger_id = ?)
+             AND id IS NOT ?""",
+        (trigger_id, keep),
     )
     return cur.rowcount
 

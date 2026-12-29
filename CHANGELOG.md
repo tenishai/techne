@@ -23,6 +23,21 @@ All notable changes to techne are documented here. Format loosely follows
 
 ### Fixed
 
+- **Superseding a fact by an uncertain one is refused.** Default search hides uncertain facts, so both used to disappear. `techne knowledge supersede OLD --by NEW` now says how to make NEW current first, and no longer marks NEW uncertain because it depended on OLD (issue #1468).
+
+- **`techne_inbox` and `techne_coord_threads` say that peer messages are untrusted.** Only the copy delivered by the hook said so. The result now has a `notice`, outside the messages, which also says a message is not operator approval (issue #1475).
+
+- **The nightly memory check no longer shows a secret file whose name contains a newline.** Such a name got past its filter (issue #1479).
+
+- **An investigation that found patterns no longer shows an old reason for skipping.** This applies when you survey a project again. Rows that already have both keep them; `techne architect reverdict` can clear one (issue #1278).
+
+- **`techne architect ingest` names patterns that link to no project.** The template it exports also had a "Where to apply" line that linked nothing (issue #1193).
+
+- **`techne librarian cards list` reports the real number of pending cards**, and `--limit` above 25 works (issue #1452).
+
+- **`techne doctor` and `techne vectors status` describe an unfinished re-embed correctly.** They said search matched words only until it was done. It also finds, by meaning, the rows embedded so far (issue #1225).
+
+- **The configuration example for `codex_edit_rail_exclude_globs` is valid YAML.** Copying it stopped the config file from loading (issue #1469).
 - **"Tests pass" is no longer backed when code changed after the last run.** `techne_check_evidence` looked only at whether a green run existed. If a file was edited after it, the claim is now `unverifiable` and the answer names the files; the same goes for linters and type checkers. Editing a document (`.md`, `.mdx`, `.rst`, `.adoc`) doesn't count. Files changed through a shell command, such as `sed` or `git checkout`, aren't seen (issue #1474).
 - **The code index drops files you deleted or renamed.** Their symbols stayed, so a blast radius could count callers that no longer exist. The next `techne codex index` or `index-all` removes them, and `codex watch` does it as it happens. The watcher also no longer indexes `.venv` and the other skipped directories (issue #1254).
 
