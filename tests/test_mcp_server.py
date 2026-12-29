@@ -605,9 +605,8 @@ def test_mcp_tools_doc_descriptions_are_not_stale():
     the byte-for-byte pre-PR text while the suite stayed green. Constance's
     concordance found it; no test could have.
 
-    The doc truncates long descriptions at a word boundary and appends an
-    ellipsis, so the assertion is PREFIX-shaped rather than equality: whatever
-    the doc shows must be how the live description actually starts.
+    The doc shows each description whole. It used to cut long ones off with an
+    ellipsis, so 20 of 39 tools stopped mid-sentence on the page that lists them.
     """
     import re
     from pathlib import Path
@@ -641,13 +640,13 @@ def test_mcp_tools_doc_descriptions_are_not_stale():
             # different case, is how this stayed silent twice.
             unparseable.append(tool["name"])
             continue
-        shown = m.group(1).rstrip("…").rstrip()
+        shown = m.group(1)
         # A wrapped paragraph is one logical line in the registry. Collapse BOTH
         # sides: collapsing only the doc side makes a registry description
         # containing a double space fail with a message blaming the doc.
         shown = " ".join(shown.split())
         live = " ".join(tool["description"].split())
-        if not live.startswith(shown):
+        if live != shown:
             stale.append(tool["name"])
     assert not unparseable, (
         "docs/mcp-tools.md has a `### name` heading for these tools but the "

@@ -54,14 +54,14 @@ want.
 | **Knowledge** | Durable facts, decisions, patterns, evaluations, and procedures. Supersession-aware (revisions tracked). |
 | **Identity** | Key-value store for who-the-agent-is and who-it-works-with. Ingests structured markdown (`contacts.md`, `invariants.md`) and YAML on init. |
 | **Outbox** | Pluggable sync for shipping curated knowledge to a team-memory backend. Default adapter is `noop`; ships with a `filesystem` adapter. Installed packages can add sync adapters, outbox sinks and recall sources through entry points; see [Extension points](#extension-points). |
-| **Search** | FTS5 across all content layers. Optional vector search via `sqlite-vec` + `fastembed` for semantic similarity. |
+| **Search** | FTS5 across all content layers. Optional vector search via `sqlite-vec` and an embedding backend (`fastembed`, or `model2vec` on Python 3.14) for semantic similarity. |
 | **Domain stores** | Where [the four functions](#the-four-functions) keep their data — the *layout*, not the mental model. `techne.db` is personal memory and answers as the **archivist** when unbound; larger or team-scoped domains get their own db file behind a `StoreAdapter` (db-per-domain) — **librarian** (`librarian.db`, documents), **architect** (`architect.db`, patterns), **codex** (code graph, *experimental* — **one db per repo** at `codex/<slug>-<hash>.db`). Each db carries only its own schema. Address the domain by name; the db path is what it happens to resolve to today, and the answer's `target` tells you. See [Domain stores](#domain-stores-db-per-domain) and `docs/db-per-domain.md`. |
 
 `techne.db`'s schema and triggers live in `techne/core/database.py`; each domain db's live in its own module. Schema migrations are tracked in a `schema_version` table; `connect()` is lazy-init so library callers don't need to remember to call `init_db()` first.
 
 ## Quick start — Claude Code integration
 
-The primary way to use techne is as a memory backend for [Claude Code](https://claude.com/claude-code). One command sets up the database, registers Claude Code hooks (session start, end, post-tool-use, pre/post-compact, plus UserPromptSubmit for per-turn recall and PreToolUse for grep-assist, both on by default), and registers the MCP server so the agent can query its own memory.
+The primary way to use techne is as a memory backend for [Claude Code](https://claude.com/claude-code). One command sets up the database, registers Claude Code hooks (session start, stop, session end, post-tool-use, pre/post-compact, plus UserPromptSubmit for per-turn recall and PreToolUse for grep-assist, both on by default), and registers the MCP server so the agent can query its own memory.
 
 ```bash
 techne init --platform claude-code
@@ -105,8 +105,9 @@ techne also exposes a stable public API for embedding in custom agent runtimes �
 ```python
 import techne
 
-# Configure: defaults read from ~/.techne/config.yaml; override programmatically
-config = techne.Config()
+# Read ~/.techne/config.yaml, then override what you need.
+# (techne.Config() on its own gives the defaults and ignores the file.)
+config = techne.Config.load()
 config.db_path = "/path/to/your/agent/memory.db"
 config.platform = "standalone"
 config.model = "claude-haiku-4-5-20251001"  # or any LiteLLM model ID
@@ -217,16 +218,20 @@ order (#1089).
 
 ## CLI reference
 
+Every command, by group. `techne COMMAND --help` lists all of its options.
+
+### Set up and status
+
 ```
 techne init [--platform claude-code|codex|opencode|standalone|cabal] [--identity-dir DIR]
             [--posture auto|observe|spool-primary] [--skills/--no-skills] [--force-skills]
             [--vectors/--no-vectors] [--allow-worktree]
                                            # create the store, register hooks + MCP server,
                                            # install skills, download the embedding model.
+                                           # Then embed what is stored (--no-vectors skips).
                                            # Only claude-code registers anything; the other
                                            # platforms are recorded in config and stamped on
-                                           # sessions, and standalone prints embedding steps
-                                           # and embed what is stored (--no-vectors skips).
+                                           # sessions, and standalone prints embedding steps.
                                            # Also rewrites a pre-0.18 config.yaml to the
                                            # sparse form (backup: config.yaml.bak-<stamp>)
 techne status                              # session and storage stats
@@ -244,16 +249,24 @@ techne capabilities unack FLAG             # undo that
 techne serve                               # run as a stdio MCP server (non-Claude-Code clients)
 techne guide [NAME]                        # print a bundled guide, or list them (no checkout needed)
 techne bindings [--json]                   # what each of the four domains resolved to
+```
 
-# Bundled skills and subagents (see "Bundled procedures" in install.md)
+### Bundled skills and subagents
+
+See [Bundled procedures](install.md#bundled-procedures).
+
+```
 techne skills install [--force]            # /self-care, /techne-promote + the research stubs
 techne skills status                       # current / outdated / user-modified / absent
 techne skills remove                       # remove only the copies techne wrote and still owns
 techne agents install [--force]            # the research-readonly subagent definition
 techne agents status                       # unchanged / edited / widened / absent
 techne agents remove                       # remove only the copies techne wrote and still owns
+```
 
-# Threads
+### Threads
+
+```
 techne threads [--active] [--topic QUERY] [--limit N]
 techne threads show SESSION_ID [--no-color] [--detector auto|live|stored]
                                            # per-pair score breakdown for one session:
@@ -264,8 +277,11 @@ techne threads redetect SESSION_ID [--sync]
                                            # ended_at, summary, and summary_llm alone.
                                            # --sync re-enqueues thread_summary outbox entries.
 techne history [--days N] [--limit N]
+```
 
-# Knowledge
+### Knowledge
+
+```
 techne knowledge list [--type fact|decision|evaluation|procedure|document|document_card|lesson|grant|charter] [--tags T] [--limit N]
 techne knowledge add CONTENT [--type T] [--tags T] [--confidence high|medium|low]
 techne knowledge supersede OLD_ID CONTENT  # new revision; OLD_ID stops being recalled
@@ -277,18 +293,29 @@ techne knowledge archive-scan [--floor F] [--window DAYS] [--dry-run]
 techne knowledge unarchive ENTRY_ID        # restore an archived entry as 'uncertain'
 techne knowledge export [-o DIR] [--include-superseded]
                                            # live knowledge as a git-diffable markdown tree
+```
 
-# Identity
+### Identity
+
+```
 techne identity show [--prefix PREFIX]
+```
 
-# Search
+### Search
+
+```
 techne search QUERY [--table all|threads|observations|knowledge] [--limit N]
 techne vectors status                      # embedding backend, stamp, rows not yet embedded
 techne vectors backfill [--no-download] [--tags [--all-tags]]
                                            # embed un-embedded rows; re-embed all if the
                                            # backend changed. init already runs this once
+```
 
-# Outbox (sync)
+### Outbox
+
+Sends curated knowledge to another store.
+
+```
 techne outbox status                       # pending / synced / dead counts
 techne outbox flush                        # ship pending entries via configured adapter
 techne outbox dead                         # entries that failed permanently
@@ -302,13 +329,19 @@ techne outbox sweep [--retain-days N] [--apply]
                                            # collapse ledger lanes, age out the rest (default
                                            # 7 days); never pending or dead rows. Dry run
                                            # unless --apply
+```
 
-# Sinks
+### Sinks
+
+```
 techne sinks list                          # all registered sinks: name, description, schema
                                            # fields; also refused and failed entry points
 techne sinks describe NAME                 # full schema field list for a named sink
+```
 
-# Backfill + re-analysis
+### Backfill + re-analysis
+
+```
 techne import [PATH] [--no-prompts] [--force]
                                            # ingest historical Claude Code JSONL transcripts as
                                            # observations + session rows. PATH defaults to
@@ -318,8 +351,13 @@ techne import [PATH] [--no-prompts] [--force]
 techne usage-backfill [--force]            # fill sessions.tokens_* (in/out/cache write/cache
                                            # read, subagents included) from transcripts still on
                                            # disk. Only NULL rows unless --force. Idempotent.
+```
 
-# Capture + integration helpers (for non-Claude-Code runtimes)
+### Capture + integration helpers
+
+For non-Claude-Code runtimes.
+
+```
 techne observe --session-id ID [--content TEXT] [--tool-name NAME] [--platform P]
                                            # record an observation (platform-agnostic capture;
                                            # CLI sibling of the techne_observe MCP tool)
@@ -329,25 +367,35 @@ techne session-end SESSION_ID [--summary TEXT]
 techne context [--project-path PATH] [--limit N]
                                            # emit a compact memory block for injecting into a
                                            # client's system prompt (e.g. opencode transform)
+```
 
-# Instruments — measuring whether the read path earns its tokens
+### Measuring and tuning
+
+Is what techne recalls worth the tokens it costs?
+
+```
 techne audit [--since N] [--json]          # utilization audit (techne#329): which injection
                                            # sources fire, at what token cost, and whether the
                                            # injected item was used. Attribution is a PROXY and
                                            # biased in both directions — read the caveat it prints
 techne profile [...]                       # profile the hot paths: import cost, thread detection
-techne prompts [...]                       # view/edit the maintenance prompts (reflect,
-                                           # consolidate, dream) — operator-owned, techne#219
-techne deposit [...]                       # deposit a raw observation into a FOREIGN techne store
+techne prompts                             # the maintenance prompts (reflect, consolidate,
+                                           # dream), which you can edit; see prompts.md
+techne prompts export                      # write the built-in ones out to edit from
+techne prompts path                        # where your edited ones live
+techne deposit --target DIR --session-id ID [...]
+                                           # deposit a raw observation into a FOREIGN techne store
                                            # (cross-store handoff; not the normal capture path)
+```
 
-# Memory hygiene (reflect · evidence · claims — no API key; uses your own model)
-#
-# REFLECTION DEBT IS DURABLY QUEUED as of 0.13.0. session_end used to COUNT the debt and
-# enqueue nothing, so reflection survived only the polite exit path and every crash or
-# timeout dropped it silently. One reflection_queue row per emittable thread now records
-# what is owed; the SessionStart banner reads that ledger instead of re-deriving it from
-# recency, so debt that ages out of the recency window is no longer permanently invisible.
+### Memory hygiene
+
+Reflection, evidence and claims. Your own agent's model answers the prompts, so no API key is needed.
+
+A thread that still needs reflection stays in a queue until it is done, even if its session
+crashed or timed out. The session-start banner reports what is waiting.
+
+```
 techne reflect                             # show pending / promoted / discarded candidate counts
 techne reflect review [--status pending|promoted|discarded|all] [--limit N]
 techne reflect emit [--session ID] [--limit N] [-o FILE]
@@ -377,23 +425,54 @@ techne evidence SESSION_ID [--since ISO_TS]
                                            # evidence gate (#105): show what an agent actually did
                                            # (artifacts, commits, actions, test results) — verify
                                            # claims against the observation ledger before asserting
+```
 
-# CC memory reconciliation (techne#107)
+### Claude Code memory
+
+Compare Claude Code's own memory files with what actually happened (issue #107).
+
+```
 techne memory doctor [--since N] [--claims] [--json]
                                            # diff CC's curated memory against the deed-log.
                                            # --claims uses the resident model to judge each
                                            # discrete fact (no API key required).
 techne memory sync                         # drain CC curated memory files into techne.db
+```
 
-# Maintenance
+### Lessons
+
+What an agent has learned about its own work.
+
+```
+techne lesson list                         # live lessons and how many entries each has
+techne lesson show                         # the principles exactly as a session receives them
+techne lesson review [--cold-days N]       # what needs attention: failing, unused, too long, unlinked
+techne lesson add RULE [--tier principle|entry] [--body TEXT] [--parent ID]
+                                           # add a principle, or an entry under one
+techne lesson link ENTRY_ID PRINCIPLE_ID   # file an entry under a principle
+techne lesson refine KNOWLEDGE_ID RULE     # reword a principle, grant or charter, keeping its entries
+techne lesson retire KNOWLEDGE_ID          # stop showing one to the agent
+techne lesson enforced-by KNOWLEDGE_ID [MECHANISM]
+                                           # name the hook or test that now enforces a principle
+techne lesson grant RULE                   # a standing permission the agent always sees
+techne lesson charter RULE                 # a trust boundary the agent sees and can't change
+techne lesson import PATH                  # load a personal-observations markdown file
+```
+
+### Maintenance
+
+```
 techne compact                             # age threads (active → completed → stale)
 techne migrate-summaries [--dry-run]       # one-shot: reclassify pre-v4 sessions.summary
                                            # content that's heuristic-shaped into the typed
                                            # summary_heuristic column (so the manual slot
                                            # stops winning the priority read against newer
                                            # LLM/heuristic signals). Safe to re-run.
+```
 
-# Operations (cross-DB integrity)
+### Checks, backup and restore
+
+```
 techne fsck                                # run every cross-DB consistency check in one pass;
                                            # exits non-zero on any inconsistency (CI-friendly)
 techne cards repair [--apply]              # retype document_cards that never had a doc pointer
@@ -421,8 +500,11 @@ techne restore BACKUP_DIR [--yes] [--no-pre-backup]
                                            # restore all domain DBs from ONE backup set —
                                            # `<DIR>/backup-<stamp>`, not `<DIR>`; validates
                                            # the full set before touching any live file
+```
 
-# Diagnostics
+### Diagnostics
+
+```
 techne doctor                              # subsystem liveness — is techne actually WORKING,
                                            # not just installed. Each check reports LIVE /
                                            # DORMANT / STALE / UNOBSERVABLE / BROKEN / UNKNOWN
@@ -430,10 +512,12 @@ techne doctor                              # subsystem liveness — is techne ac
                                            # can act on. A check that cannot say what to do
                                            # about a failure is a bug, not a warning.
                                            # Also lists the keys your config.yaml pins.
+                                           # --vacuum gives freed space back to the disk
                                            # hook:pre_compact / hook:post_compact read
                                            # DORMANT ("idle: no compaction since …") when
                                            # nothing has compacted, not STALE (#1075)
-techne watch                               # exits 78 (EX_CONFIG) on a startup precondition
+techne watch PATHS...                      # record file changes under PATHS as they happen;
+                                           # exits 78 (EX_CONFIG) on a startup precondition
                                            # restarting cannot fix — e.g. a missing [watch]
                                            # extra. The shipped systemd unit sets
                                            # RestartPreventExitStatus=78, so it stops on the
@@ -443,28 +527,46 @@ techne probe [--runtime claude-code|opencode|pi] [--mode off-test|pull|different
                                            # differential-canary memory-attribution probe (#94):
                                            # seeds a canary, spawns a fresh session, checks
                                            # whether techne carried the codeword into context
+```
 
-# Domain stores — db-per-domain (each in its own db file beside techne.db)
-# Archivist — read-only SQL over the team (or local) knowledge store
+### Archivist
+
+Read-only SQL over the team (or local) knowledge store.
+
+```
 techne archivist schema                    # tables and columns `archivist query` can read
 techne archivist query SQL [--limit N] [--json]
                                            # one guarded read-only SELECT, run in a worker
                                            # process with a capped heap and a timeout.
                                            # Exit 1 = bad SQL, 2 = denied by a guard,
                                            # 3 = the worker failed to start or died
-# Librarian (librarian.db) — documents: transcripts + markdown; recall the gist, fetch full on demand
+```
+
+### Librarian
+
+Documents: transcripts and markdown, in `librarian.db`. Recall returns the gist; fetch the full text when you need it.
+
+```
 techne librarian                           # document + card counts
 techne librarian index-transcripts [--platform claude-code] [--dir DIR]
 techne librarian index-markdown DIR [--source-type docs]
 techne librarian search QUERY              # full-text over document content
 techne librarian show DOC_ID               # full document (the fetch-on-demand half)
 techne librarian card CARD_ID              # gist + resolve the document cross-db
-techne librarian cards emit|ingest|list|gist-transcripts
-                                           # agent-assisted gist fill (no API key)
+techne librarian cards list [--limit N]    # cards still waiting for a gist
+techne librarian cards emit                # prompts for your agent to write gists (no API key)
+techne librarian cards ingest RESPONSES_FILE
+                                           # store the gists it wrote
+techne librarian cards gist-transcripts    # build transcript gists from thread labels and dates
 techne librarian doctor                    # cross-db health check: dangling or stale cards
 techne librarian migrate-store             # one-time: move documents techne.db → librarian.db
+```
 
-# Architect (architect.db) — the architectural-patterns corpus
+### Architect
+
+Architecture patterns worth borrowing, in `architect.db`.
+
+```
 techne architect                           # pattern / investigation counts
 techne architect add --name N --source URL [--surveyed YYYY-MM-DD] [--commit SHA]
                      [--body T | --body-file F] [--verdict V] [--surveyed-by S] [--lens L]
@@ -498,9 +600,29 @@ techne architect related PATTERN_ID        # patterns linked via [[wikilink]] ed
 techne architect applies TARGET            # patterns tagged as applying to TARGET
 techne architect backfill                  # re-derive the relation/applies graph (idempotent)
 techne architect retire-legacy [--dry-run] # delete superseded type='pattern' rows from techne.db
+techne architect dedup URL [--json]        # was this URL investigated before? exit 0 = yes, 1 = new
+techne architect snapshot                  # content hash of the corpus, to prove a run wrote nothing
+techne architect targets                   # configured project names against those in the store
+techne architect topic [NAME] [--as-of TS] # patterns grouped by the problem they solve
+techne architect tag PATTERN_ID [--topic T] [--applies NAME] [--no-applies NAME]
+                     [--superseded-by ID] [--status S --reason T]
+                                           # curate one pattern
+techne architect graph [--topic T] [--format mermaid|dot] [-o FILE]
+                                           # draw how patterns relate
+techne architect realized PATTERN_ID --ref REF [--state filed|shipped|rejected]
+                                           # record what a pattern became, e.g. an issue or PR
+techne architect outcomes                  # show what patterns became
+techne architect unrealized [--topic T] [--limit N]
+                                           # active patterns nothing has come of yet
+```
 
-# Codex — code graph (symbols + call/import/def-use edges), ONE db PER repo (db-per-repo, #209)
-techne codex index PATH                    # ingest a repo (Tree-sitter; needs the [codex] extra)
+### Codex
+
+The code graph: symbols and the calls, imports and uses between them. Each repo has its own db.
+
+```
+techne codex index PATH [--language LIST] [--rebuild] [--lsp]
+                                           # ingest a repo (Tree-sitter; needs the [codex] extra)
                                            #   → writes codex/<slug>-<hash>.db for THAT repo
 techne codex index-all                     # re-index every repo that already has a codex db
 techne codex stats [--repo PATH] [--all]   # symbol / edge counts — one repo, or every indexed repo

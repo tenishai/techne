@@ -1,6 +1,6 @@
 # Configuring techne
 
-Every setting, which model techne uses, and what credential redaction misses.
+The common settings, which model techne uses, and what credential redaction misses.
 
 ## Configuration
 
@@ -298,7 +298,9 @@ Without the `[llm]` extra, the operator path degrades gracefully — the residen
 ### The nightly memory check
 
 `techne custodian revise` finds stored facts that newer ones have overtaken. Run it from cron,
-launchd or a systemd timer; it needs no agent session. It is off until both models are set:
+launchd or a systemd timer; it needs no agent session. It is off until both models are set.
+The first run reads only what was stored in the last day. Older facts are compared with those,
+but aren't checked themselves:
 
 ```yaml
 revise:

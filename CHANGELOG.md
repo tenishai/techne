@@ -5,6 +5,8 @@ All notable changes to techne are documented here. Format loosely follows
 
 ## [Unreleased]
 
+## [0.23.0] — 2026-12-29
+
 ### Added
 
 - **`techne custodian revise` finds facts that newer ones have overtaken.** It reads what was stored since its last run, compares each new fact with the older ones most like it, looks the suspicious ones up at the source (your repos, GitHub, listed files, running containers), and writes a note to `~/.techne/reports`. Corrections wait in the review queue; nothing is changed. It needs no agent client, so any scheduler can run it. Off until you set `revise.screen_model` and `revise.judge_model`: see [the nightly memory check](docs/configuration.md#the-nightly-memory-check).
@@ -19,9 +21,13 @@ All notable changes to techne are documented here. Format loosely follows
 
 - **The `llm` extra installs LiteLLM 1.104.2, not the newest version.** LiteLLM 1.107.0 was published to PyPI with a credential stealer in it, and techne accepted any version from 1.0 up. cabal and daedalus already pin 1.104.2. If you have a newer LiteLLM beside techne, installing the extra moves it back.
 
+- **The docs are easier to use.** The install guide opens with `pipx` and has its own Upgrading section, the reference lists every command under a heading you can link to, and the MCP tools page shows each description whole.
+
 ### Upgrading
 
-- **Restart your Claude Code sessions and MCP server.** Schema v31 is applied when the store is next opened. The next session start then embeds every thread summary once more, because techne can't tell which ones changed after they were embedded.
+- **Restart your Claude Code sessions and MCP server.** Schema v31 is applied when the store is next opened. The next session start then embeds every thread summary once more, because techne can't tell which ones changed after they were embedded. An estimate for 7,250 threads on an Intel Mac is 6 seconds.
+- **If you set `threads.link_threshold` yourself, choose a new value.** It is now a share from 0 to 1, and the default is 0.5 (was 0.05). An old default is replaced for you only in a config file that techne 0.17.0 or earlier wrote and nothing has saved since; a value you typed is kept.
+- **Reinstall with the extras you use.** `vectors` now needs fastembed 0.10.0, and `llm` pins LiteLLM to 1.104.2, which moves a newer one back.
 
 ### Fixed
 
@@ -38,14 +44,19 @@ All notable changes to techne are documented here. Format loosely follows
 - **`techne librarian cards list` reports the real number of pending cards**, and `--limit` above 25 works (issue #1452).
 
 - **`techne doctor` and `techne vectors status` describe an unfinished re-embed correctly.** They said search matched words only until it was done. It also finds, by meaning, the rows embedded so far. The number of rows to embed now includes rows stored since it began, so it can't read `410 of 400` (issue #1225).
+
 - **A list cut short by `--limit` says so.** `techne threads`, `history`, `knowledge list`, `reflect review`, `architect applies`, `architect unrealized` and `librarian cards list` stopped at their limit in silence, so part of a list read as all of it. They now print a line such as `100 of 187 shown; use --limit 187 to see all` on stderr, and `--help` shows each default (issue #1452).
 
 - **The configuration example for `codex_edit_rail_exclude_globs` is valid YAML.** Copying it stopped the config file from loading (issue #1469).
+
 - **"Tests pass" is no longer backed when code changed after the last run.** `techne_check_evidence` looked only at whether a green run existed. If a file was edited after it, the claim is now `unverifiable` and the answer names the files; the same goes for linters and type checkers. Editing a document (`.md`, `.mdx`, `.rst`, `.adoc`) doesn't count. Files changed through a shell command, such as `sed` or `git checkout`, aren't seen (issue #1474).
+
 - **The code index drops files you deleted or renamed.** Their symbols stayed, so a blast radius could count callers that no longer exist. The next `techne codex index` or `index-all` removes them, and `codex watch` does it as it happens. The watcher also no longer indexes `.venv` and the other skipped directories (issue #1254).
 
 - **`techne codex index` fails when it can't load a language's grammar.** Changed files of that language kept their old symbols and the command still reported success. It now counts them as failed and exits non-zero (issue #1254).
+
 - **A thread's parent is the earlier thread most like it, or none.** The score ran backwards, so nearly every thread was given an unrelated parent and the closest matches were refused. It is now the share of the thread's distinctive words the other one has. `threads.link_threshold` is on that new scale, and its default is 0.5 (was 0.05); if you set it yourself, choose a new value. Parents already stored are left as they are (issue #1432).
+
 - **Reflection reads the end of a long thread.** A prompt shows at most 40 of a thread's observations, and it took the first 40, so the merge, decision or correction at the end was never seen. It now takes the first 10, up to 10 decisions from the middle, and the rest from the end. Each row is numbered by its place in the whole thread (issue #789).
 
 - **The checkpoint saved before a compaction records your last request.** It skipped prompts Claude Code stores as plain text, which is most of them, and could take a message from another session or a skill's text instead. It also reads only the end of the transcript, not the whole file (issue #1268).
