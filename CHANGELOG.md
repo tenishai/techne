@@ -19,6 +19,10 @@ All notable changes to techne are documented here. Format loosely follows
 
 ### Fixed
 
+- **Reflection reads the end of a long thread.** A prompt shows at most 40 of a thread's observations, and it took the first 40, so the merge, decision or correction at the end was never seen. It now takes the first 10, up to 10 decisions from the middle, and the rest from the end. Each row is numbered by its place in the whole thread (issue #789).
+
+- **The checkpoint saved before a compaction records your last request.** It skipped prompts Claude Code stores as plain text, which is most of them, and could take a message from another session or a skill's text instead. It also reads only the end of the transcript, not the whole file (issue #1268).
+
 - **Search by meaning works in the container image.** The image had no embedding model and nothing gave stored rows their vectors, so recall in a container matched words only. The model is now in the image, and each container start on an existing store embeds the rows that have none, including rows stored with an earlier image.
 
 - **Two `techne vectors backfill` runs that start together on a new store no longer fail.** Both tried to create the same index table, and the second stopped with `table knowledge_vec already exists`. Nothing was lost, but its rows waited for the next run.

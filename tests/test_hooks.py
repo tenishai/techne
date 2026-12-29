@@ -20,7 +20,7 @@ from techne.hooks.post_tool_use import (
     summarize,
     was_elided,
 )
-from techne.hooks.pre_compact import _find_last_task, _parse_transcript
+from techne.hooks.pre_compact import _find_last_task, _parse_transcript, _tail_lines
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -729,6 +729,69 @@ class TestPreCompactTranscriptParsing:
             assert result["tools_used"]["Edit"] == 1
             assert "pwd" in result["bash_commands"]
             assert "ls" in result["bash_commands"]
+        finally:
+            os.unlink(path)
+
+
+    def test_a_typed_prompt_stored_as_a_plain_string_is_read(self):
+        """Issue #1268: Claude Code stores most typed prompts as a string, not blocks."""
+        path = _write_transcript(
+            [{"type": "user", "message": {"content": "Please rename the config loader"}}]
+        )
+        try:
+            assert _parse_transcript(path)["user_messages"] == ["Please rename the config loader"]
+        finally:
+            os.unlink(path)
+
+    def test_text_the_host_wrote_is_not_a_user_message(self):
+        """Host text has the same shape as a typed prompt; only its flags differ."""
+        blocks = [{"type": "text", "text": "Base directory for this skill: /x"}]
+        path = _write_transcript(
+            [
+                {"type": "user", "message": {"content": "Please rename the config loader"}},
+                {"type": "user", "isMeta": True, "message": {"content": "A peer sent a message"}},
+                {"type": "user", "isMeta": True, "message": {"content": blocks}},
+                {"type": "user", "isCompactSummary": True, "message": {"content": "This session"}},
+                {
+                    "type": "user",
+                    "message": {
+                        "content": [{"type": "text", "text": "[Request interrupted by user]"}]
+                    },
+                },
+            ]
+        )
+        try:
+            assert _parse_transcript(path)["user_messages"] == ["Please rename the config loader"]
+        finally:
+            os.unlink(path)
+
+    def test_only_the_end_of_a_large_transcript_is_read(self, tmp_path):
+        """Whole lines only, in both directions of the window's edge."""
+        path = tmp_path / "t.jsonl"
+        path.write_bytes(b"first\nsecond\nthird \xe2\x80\xa6\n")
+        third = len(b"third \xe2\x80\xa6\n")
+        assert _tail_lines(path) == ["first", "second", "third …"]
+        assert _tail_lines(path, max_bytes=third) == ["third …"]
+        assert _tail_lines(path, max_bytes=third + 3) == ["third …"]
+
+    def test_the_last_prompt_is_found_past_the_window_for_tools(self):
+        """One prompt can start more work than the tool window holds."""
+
+        def edit(name):
+            block = {"type": "tool_use", "name": "Edit", "input": {"file_path": name}}
+            return {"type": "assistant", "message": {"content": [block]}}
+
+        path = _write_transcript(
+            [
+                {"type": "user", "message": {"content": "Please rename the config loader"}},
+                edit("/old.py"),
+                edit("/new.py"),
+            ]
+        )
+        try:
+            result = _parse_transcript(path, max_lines=1)
+            assert result["user_messages"] == ["Please rename the config loader"]
+            assert result["files_modified"] == {"/new.py"}
         finally:
             os.unlink(path)
 
