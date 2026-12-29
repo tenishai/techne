@@ -149,7 +149,8 @@ the claim survives it changing; if it does not, state the rule and drop the
 identifier.
 
 VERIFY BEFORE YOU WRITE "high". The observations above are an index, not
-evidence: a long thread shows only its start and end, each line clipped to its head.
+evidence: a long thread shows only its start, a few decisions from its middle and its
+end, each line clipped to its head.
 Before marking an item "high" when it names a number, an issue or PR, a state,
 or a mechanism, confirm it against the source (the issue, the PR, git log, the
 store). If you cannot confirm it, mark it "medium" and say in the content what
