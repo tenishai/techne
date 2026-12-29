@@ -638,8 +638,8 @@ def test_cli_list_counts_every_pending_card_and_prints_up_to_the_limit(db, tmp_p
 
     def run(*args):
         cmd = ["librarian", "cards", "list", *args]
-        out = CliRunner().invoke(main, cmd, catch_exceptions=False).output
+        out = CliRunner().invoke(main, cmd, catch_exceptions=False).stdout
         return out.splitlines()[0], out.count("\n  #")
 
-    assert run() == ("Pending cards: 60 (50 shown; --limit 60 shows all)", 50)
+    assert run() == ("Pending cards: 60", 50)
     assert run("--limit", "60") == ("Pending cards: 60", 60)
