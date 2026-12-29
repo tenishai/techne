@@ -82,8 +82,9 @@ print(f"embedding model loads offline, {vectors.shape[1]} dimensions")
 vectors = vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
 near, far = float(vectors[0] @ vectors[1]), float(vectors[0] @ vectors[2])
 print(f"similarity to a paraphrase {near:.2f}, to an unrelated text {far:.2f}")
+# The gap matters: random vectors would put the paraphrase nearer half the time.
 # Written so that a NaN fails.
-if not (far < 0.9 and near > far):
+if not (far < 0.9 and near - far > 0.3):
     sys.exit("the embedding model does not tell the texts apart")
 ' || fail "the embedding model does not load without a network, or returns wrong vectors"
 
