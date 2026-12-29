@@ -175,7 +175,7 @@ non-editable install from PyPI, name the extras on the distribution:
 
 **Python 3.14 note:** `techne` auto-selects `model2vec` (a numpy-only static embedding backend, no onnxruntime/torch) on 3.14+ and `fastembed` below it. On Linux and Windows the extra installs both on 3.14, so `search.embedding_backend: fastembed` works there too. On a Mac it installs `model2vec` alone, because `onnxruntime`, which `fastembed` needs, has no 3.14 wheel for Intel Macs or for macOS before 14; on Apple Silicon with macOS 14 or later you can add it with `pip install fastembed`. FTS5 search works fully on every supported Python (3.11+); vector search works via whichever backend is available.
 
-**Upgrading an existing `[vectors]` DB to Python 3.14:** switching interpreters swaps the active embedding backend (fastembed/MiniLM-384 → model2vec/potion-256) — the two are not comparable vector spaces, so existing embeddings are dropped on next backfill and semantic search silently degrades to FTS-only until you re-embed. Run `techne vectors status` to check, then `techne vectors backfill` to restore the vector channel.
+**Upgrading an existing `[vectors]` DB to Python 3.14:** switching interpreters swaps the active embedding backend (fastembed/MiniLM-384 → model2vec/potion-256) — the two are not comparable vector spaces, so existing embeddings are dropped on next backfill. Until then search matches words only; while the backfill runs, semantic search covers only the rows embedded so far. Run `techne vectors status` to check, then `techne vectors backfill` to restore the vector channel.
 
 **The backend is your choice, not just the interpreter's.** Auto-selection is a default, not a constraint — set it explicitly and it wins on any Python:
 
@@ -202,7 +202,7 @@ The model files come on top, in each backend's model cache: 87 MB for fastembed'
 
 The techne wheel itself is **1.3 MB** (`pip wheel --no-deps`); effectively all of the difference between the two installs is the embedding backend's dependency tree.
 
-**Choosing `model2vec` on py<3.14 is a real decision with a real cost:** it is 256-d against fastembed's 384-d, so the same "not comparable vector spaces" warning above applies — an existing store must be re-embedded (`techne vectors backfill`) or semantic search silently degrades to FTS-only. Set it before you build up a vector channel, or budget for the re-embed. On a fresh install it is free.
+**Choosing `model2vec` on py<3.14 is a real decision with a real cost:** it is 256-d against fastembed's 384-d, so the same "not comparable vector spaces" warning above applies — an existing store must be re-embedded (`techne vectors backfill`), and until then search matches words only. Set it before you build up a vector channel, or budget for the re-embed. On a fresh install it is free.
 
 Note the smaller model was chosen on merit rather than only availability: `potion-base-8M` (256-d) measured *better* than `potion-retrieval-32M` (512-d) for natural-language paraphrase queries, which is how recall is actually used.
 

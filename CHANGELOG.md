@@ -31,6 +31,8 @@ All notable changes to techne are documented here. Format loosely follows
 
 - **`techne librarian cards list` reports the real number of pending cards**, and `--limit` above 25 works (issue #1452).
 
+- **`techne doctor` and `techne vectors status` describe an unfinished re-embed correctly.** They said search matched words only until it was done. It also finds, by meaning, the rows embedded so far (issue #1225).
+
 - **The configuration example for `codex_edit_rail_exclude_globs` is valid YAML.** Copying it stopped the config file from loading (issue #1469).
 
 - **Search by meaning works in the container image.** The image had no embedding model and nothing gave stored rows their vectors, so recall in a container matched words only. The model is now in the image, and each container start on an existing store embeds the rows that have none, including rows stored with an earlier image.
