@@ -23,8 +23,9 @@ Key design decisions
   that appear outside any function or class definition.
 
 * Lazy grammar imports:  tree_sitter_python / _typescript / _go are
-  optional extras (tenish-techne[codex]).  Missing grammars degrade gracefully:
-  files for that language are silently skipped.
+  optional extras (tenish-techne[codex]).  When one is missing, a new, changed or
+  forced file of that language fails and keeps its previous rows; an unchanged
+  file is skipped as usual.
 
 * Watch mode:  a watchdog Observer calls
   _index_file() on each changed file through a Debouncer.
@@ -145,6 +146,14 @@ class _GrammarCache:
                 return None
             return lang, self._parsers[language], self._queries[language]
 
+    def forget_failures(self) -> None:
+        """Let a language whose grammar failed to load be tried again. Kept until the
+        caller asks: a walk asks once, so it reports a broken grammar once, and the
+        watcher asks at every edit, so it picks up one installed while it runs."""
+        with self._lock:
+            for language in [name for name, lang in self._langs.items() if lang is None]:
+                del self._langs[language]
+
     def _load(self, language: str) -> None:
         try:
             from tree_sitter import Language, Parser, Query, QueryCursor  # noqa: F401
@@ -184,7 +193,7 @@ class _GrammarCache:
             self._queries[language] = query
             log.debug("codex_grammar_loaded language=%s", language)
         except ImportError:
-            log.debug(
+            log.warning(
                 "codex_grammar_unavailable language=%s (pip install '%s')",
                 language,
                 install_spec("codex"),
@@ -818,6 +827,10 @@ def _index_file(db_path: Path, file_path: Path, repo_root: Path, *, force: bool 
         ).fetchone()
         if existing and existing[0] == file_hash and not force:
             return 0
+        # A changed file we can't parse keeps its old rows, so it is a failure, not a
+        # file with no symbols (issue #1254).
+        if _GRAMMAR.get(language) is None:
+            raise IndexFailure(f"{file_path}: no {language} grammar")
 
         # Delete stale data for THIS file. Scope edge deletion by the file's symbols,
         # NOT by content hash: two files with identical bytes share a SHA, so a
@@ -890,6 +903,8 @@ def _index_file(db_path: Path, file_path: Path, repo_root: Path, *, force: bool 
         log.debug("codex_indexed file=%s symbols=%d edges=%d", file_str, len(symbols), len(edges))
         return len(symbols)
 
+    except IndexFailure:
+        raise  # the grammar cache already logged why, once
     except Exception as exc:
         log.exception("codex_index_failed file=%s", file_path)
         try:
@@ -1058,6 +1073,53 @@ def sweep_excluded_rows(db_path: Path, repo_root: Path) -> int:
         conn.close()
 
 
+def _is_gone(path: Path) -> bool:
+    """True only if nothing is at `path`. A file we can't read, or a broken symlink, is
+    still there; `lstat`, because `stat` reports a broken link as absent (#872)."""
+    try:
+        os.lstat(path)
+    except (FileNotFoundError, NotADirectoryError):
+        return True
+    except OSError:
+        return False
+    return False
+
+
+def purge_gone_files(db_path: Path, repo_root: Path) -> list[str]:
+    """Delete the rows of files under `repo_root` that no longer exist; returns them.
+
+    The walk visits only files that exist, so a deleted or renamed file's symbols
+    stayed, and a blast radius counted its calls as dependents (issue #1254). An
+    absolute stored path outside the repo is left alone, as in the skip-list sweep. A
+    missing root deletes nothing: that is an unmounted disk or a moved checkout, not a
+    repo whose files were all deleted."""
+    from techne.core.codex import purge_symbol_ids
+    from techne.core.stores import plain_connect
+
+    if not repo_root.is_dir():
+        return []
+    conn = plain_connect(db_path)
+    try:
+        gone = []
+        for (file_str,) in conn.execute("SELECT DISTINCT file FROM symbols").fetchall():
+            path = repo_root / file_str  # an absolute file_str replaces the root
+            if path.is_relative_to(repo_root) and _is_gone(path):
+                gone.append(file_str)
+        if not gone:
+            return []
+        doomed = [
+            row[0]
+            for file_str in gone
+            for row in conn.execute("SELECT id FROM symbols WHERE file = ?", (file_str,))
+        ]
+        purge_symbol_ids(conn, doomed)
+        conn.commit()
+        log.info("codex_purged_gone root=%s files=%d symbols=%d", repo_root, len(gone), len(doomed))
+        return gone
+    finally:
+        conn.close()
+
+
 # ---------------------------------------------------------------------------
 # Public single-file surface — for external callers (e.g. the reindex-on-edit
 # freshness path, techne#301) that need one file indexed without a RepoSource.
@@ -1081,8 +1143,8 @@ def index_file(db_path: Path, file_path: Path, repo_root: Path) -> int:
     (incremental — an unchanged file is a no-op via its stored hash).
 
     Stays best-effort and int-returning for its existing callers (the
-    reindex-on-edit rail, techne#301); the traceback is already logged by
-    _index_file. Callers that must distinguish "unchanged" from "failed" should
+    reindex-on-edit rail, techne#301): a failure returns 0, and its cause is already
+    logged, by _index_file or, for a missing grammar, by the grammar cache. Callers that must distinguish "unchanged" from "failed" should
     use _index_file_safe or catch IndexFailure directly."""
     count, _failed = _index_file_safe(db_path, file_path, repo_root)
     return count
@@ -1131,6 +1193,8 @@ class RepoSource:
         #: by the CLI so a heal is REPORTED rather than inferred from a shrinking
         #: total — a purge nobody is told about is how #604 stayed invisible.
         self.last_swept = 0
+        #: Files whose rows the last initial_walk deleted because they no longer exist.
+        self.last_gone: list[str] = []
         #: Files the last initial_walk could not index. Non-zero means the graph is
         #: stale for those paths and the run must not be read as a success (#610).
         self.last_failed = 0
@@ -1249,14 +1313,8 @@ class RepoSource:
             #
             # `lstat`, not `stat`: stat follows the link and reports ENOENT for a
             # broken one, which is the collapse again by another name.
-            try:
-                os.lstat(path)
-            except FileNotFoundError:
-                continue  # genuinely gone; its stale rows can never be re-parsed
-            except OSError:
-                owed.add(file_str)  # unreadable — backed by something, still owed
-                continue
-            owed.add(file_str)
+            if not _is_gone(path):
+                owed.add(file_str)
         return owed
 
     def _clear_reparse_owed(self) -> None:
@@ -1293,14 +1351,13 @@ class RepoSource:
         CLEARED ONLY WHEN EVERY STORED FILE WAS ACTUALLY RE-PARSED, which is a
         stronger predicate than "nothing raised" and had to be (Prudence, #872
         r2). `failed` counts only `IndexFailure`, and `_index_file` returns 0
-        WITHOUT raising on three paths — an unknown extension, an `OSError` on
-        read, and a missing grammar, whose empty parse rolls the delete back so
-        the file keeps its pre-migration rows. `_walk_repo` also never visits a
+        WITHOUT raising for an unknown extension and for an `OSError` on read (and,
+        until techne#1254, for a missing grammar). `_walk_repo` also never visits a
         file whose language is outside `self._languages`. Every one of those
         leaves `failed == 0`, so a weaker predicate discharged the one-shot debt
         while those files kept the very rows the reparse existed to replace.
-        Reproduced two ways: with the grammar absent (`symbols 0, forced_by 4,
-        failed 0`, debt gone, column still empty), and with
+        Reproduced two ways at the time: with the grammar absent (`symbols 0,
+        forced_by 4, failed 0`, debt gone, column still empty), and with
         `codex index --language typescript` on a mixed repo, after which the
         NEXT full-language run reported `forced_by None` — techne#864 again,
         through the mechanism that fixed it.
@@ -1314,6 +1371,7 @@ class RepoSource:
         #: can have picked up a column added by the migration; see
         #: `_files_still_owed`.
         reparsed: set[str] = set()
+        _GRAMMAR.forget_failures()
         for path in _walk_repo(self._root, self._languages):
             files += 1
             n, did_fail = _index_file_safe(self._db_path, path, self._root, force=force)
@@ -1339,12 +1397,14 @@ class RepoSource:
         # never revisited. Runs on every full index, which is what makes a
         # skip-list change self-healing rather than needing a migration each time.
         self.last_swept = sweep_excluded_rows(self._db_path, self._root)
+        self.last_gone = purge_gone_files(self._db_path, self._root)
         log.info(
-            "codex_initial_walk root=%s files=%d symbols=%d swept=%d failed=%d",
+            "codex_initial_walk root=%s files=%d symbols=%d swept=%d gone=%d failed=%d",
             self._root,
             files,
             total,
             self.last_swept,
+            len(self.last_gone),
             failed,
         )
         if failed:
@@ -1449,9 +1509,17 @@ class RepoSource:
         root = self._root
 
         def _on_change(path: Path) -> None:
+            if path == root:  # something was deleted or moved away; see _Handler
+                with self._lock:
+                    for file_str in purge_gone_files(db_path, root):
+                        log.info("codex_watch_gone file=%s", file_str)
+                return
             if path.suffix.lower() not in valid_exts:
                 return
+            if _is_excluded_stored_path(str(path), root):
+                return
             with self._lock:
+                _GRAMMAR.forget_failures()
                 n, did_fail = _index_file_safe(db_path, path, root)
                 if did_fail:
                     log.warning(
@@ -1472,6 +1540,17 @@ class RepoSource:
             def on_modified(self, event) -> None:
                 if not event.is_directory:
                     debouncer.schedule(Path(event.src_path))
+
+            # Scheduled on the root, so deleting a directory of files is one purge. It
+            # also covers a directory event, whose files may get no event of their own.
+            def on_deleted(self, event) -> None:
+                debouncer.schedule(root)
+
+            def on_moved(self, event) -> None:
+                debouncer.schedule(root)
+                # An editor that saves by renaming a temporary file lands here too.
+                if not event.is_directory:
+                    debouncer.schedule(Path(event.dest_path))
 
         observer = Observer()
         observer.schedule(_Handler(), str(self._root), recursive=True)

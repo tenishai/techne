@@ -23,6 +23,9 @@ All notable changes to techne are documented here. Format loosely follows
 
 ### Fixed
 
+- **The code index drops files you deleted or renamed.** Their symbols stayed, so a blast radius could count callers that no longer exist. The next `techne codex index` or `index-all` removes them, and `codex watch` does it as it happens. The watcher also no longer indexes `.venv` and the other skipped directories (issue #1254).
+
+- **`techne codex index` fails when it can't load a language's grammar.** Changed files of that language kept their old symbols and the command still reported success. It now counts them as failed and exits non-zero (issue #1254).
 - **A thread's parent is the earlier thread most like it, or none.** The score ran backwards, so nearly every thread was given an unrelated parent and the closest matches were refused. It is now the share of the thread's distinctive words the other one has. `threads.link_threshold` is on that new scale, and its default is 0.5 (was 0.05); if you set it yourself, choose a new value. Parents already stored are left as they are (issue #1432).
 - **Reflection reads the end of a long thread.** A prompt shows at most 40 of a thread's observations, and it took the first 40, so the merge, decision or correction at the end was never seen. It now takes the first 10, up to 10 decisions from the middle, and the rest from the end. Each row is numbered by its place in the whole thread (issue #789).
 
