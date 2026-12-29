@@ -3,8 +3,7 @@
 A vec0 row whose parent row is gone is unreachable but not harmless: it can
 occupy a top-k slot before `search_vec`'s post-cut `if row:` guard drops it,
 which is #168's failure shape bounded by `_VEC_SUPERSEDE_OVERFETCH`. Threads
-leak one per summary update (INSERT OR REPLACE rotates the rowid); knowledge
-leaks one per hard delete.
+leak one per pruned thread; knowledge leaks one per hard delete.
 
 `_purge_superseded_knowledge_vec` CANNOT cover this — it deletes
 `WHERE rowid IN (SELECT id FROM knowledge WHERE superseded_by IS NOT NULL)`,
@@ -134,7 +133,7 @@ def test_purge_is_idempotent(db):
 def test_every_vec_table_has_a_declared_parent():
     """The sweep covers all three indexes, not just the one in the issue title.
 
-    The leak mechanism is per-index (rowid rotation, hard delete), not
+    The leak mechanism is per-index (thread prune, hard delete), not
     knowledge-specific, so an index missing from this map would silently never
     be swept. Bound to the module's own list rather than a second hand-written
     one — that copy is what drifts.

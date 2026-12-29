@@ -2982,14 +2982,16 @@ def backfill_vectors(
                 conn.commit()  # matched or not: see the orphan sweep above
             id_col = "rowid" if tbl == "threads" else "id"
             extra_where = " AND t.superseded_by IS NULL" if tbl == "knowledge" else ""
-            # techne#382: a knowledge row edited in place carries vec_stale=1, so
-            # re-embed it alongside never-embedded rows. Knowledge is the only
-            # table edited via a plain UPDATE (stable rowid → a stale embedding
-            # lingers on a live row). observations are append-only; threads rotate
-            # the rowid via INSERT OR REPLACE (old embedding orphaned on a dead
-            # rowid, new summary re-embedded as missing), so neither needs a flag.
+            # A knowledge row or thread edited in place keeps its rowid, so its old
+            # embedding lingers on a live row. It carries vec_stale=1 (techne#382,
+            # issue 1486) and is re-embedded alongside never-embedded rows.
+            # Observations are append-only and need no flag.
+            clear_stale = {
+                "knowledge": "UPDATE knowledge SET vec_stale = 0 WHERE id = ? AND content = ?",
+                "threads": "UPDATE threads SET vec_stale = 0 WHERE rowid = ? AND summary = ?",
+            }.get(tbl)
             missing = f"t.{id_col} NOT IN (SELECT rowid FROM {vec_tbl})"
-            unembedded = f"({missing} OR t.vec_stale = 1)" if tbl == "knowledge" else missing
+            unembedded = f"({missing} OR t.vec_stale = 1)" if clear_stale else missing
             # Loop until no un-embedded rows remain — one call must fully re-embed a
             # table, not just the newest `batch_size` rows. This matters most right
             # after a backend swap: _ensure_vec_backend_identity has just dropped and
@@ -3013,18 +3015,12 @@ def backfill_vectors(
                 embeddings = np.stack(list(model.embed([text for _, text in rows])))
                 written = 0
                 for (row_id, text), emb in zip(rows, embeddings):
-                    # Write a knowledge vector only while the row still holds the text
+                    # Write a flagged table's vector only while the row still holds the text
                     # that was embedded, and clear its vec_stale flag then (techne#382).
                     # Otherwise the row was edited during the embed: it is still stale
                     # and a later pass takes it, or another backfill has already
                     # embedded the new text, which this older vector must not replace.
-                    if (
-                        tbl == "knowledge"
-                        and not conn.execute(
-                            "UPDATE knowledge SET vec_stale = 0 WHERE id = ? AND content = ?",
-                            (row_id, text),
-                        ).rowcount
-                    ):
+                    if clear_stale and not conn.execute(clear_stale, (row_id, text)).rowcount:
                         continue
                     # vec0 rejects a duplicate rowid, and a re-embedded row is already
                     # present. No-op for a never-embedded row.
@@ -3092,10 +3088,9 @@ def _purge_orphaned_vec(conn: sqlite3.Connection, vec_tbl: str) -> int:
     remedy existed to clear it. This is that remedy.
 
     HOW THE ORPHANS ARISE, and it is not one bug:
-    * threads — `thread_orchestrator` updates a summary via INSERT OR REPLACE,
-      which ROTATES the rowid. The new summary is embedded fresh (it reads as
-      missing) and the old rowid's embedding is stranded. Unbounded growth, one
-      row per summary update.
+    * threads — `lifecycle.persist_detection` prunes threads a new detection no
+      longer finds, through a connection that cannot touch a vec0 table. (Until
+      #797 every summary update stranded one too, by rotating the rowid.)
     * knowledge — a HARD delete (`knowledge.delete`, the pattern cleanup) goes
       through a plain `connect()`, which cannot touch a vec0 table, so the
       embedding outlives the row.

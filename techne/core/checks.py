@@ -3119,8 +3119,7 @@ def check_vector_coverage(config) -> CheckResult:
     belongs in its own change. It remains surfaced in the detail and evidence.
 
     AND THE BIGGER GAP: this counts dangling rows for `knowledge_vec` ONLY.
-    #408's headline mechanism — threads rotating rowid on INSERT OR REPLACE, one
-    stranded embedding per summary update, unbounded — is counted by no check at
+    A pruned thread's stranded embedding is counted by no check at
     all. The leak is fixed; its observability is not.
     """
     from techne.core.database import connect
@@ -3269,8 +3268,7 @@ def check_vector_coverage(config) -> CheckResult:
     # and now has `techne vectors backfill` to act on.
     #
     # KNOWN GAP, and it is the bigger one: this counts dangling rows for
-    # knowledge_vec ONLY. #408's headline mechanism — threads rotating rowid on
-    # INSERT OR REPLACE, one stranded embedding per summary update, unbounded —
+    # knowledge_vec ONLY. A pruned thread's stranded embedding
     # is counted by no check at all. The leak is fixed; its observability is not.
     # COUNT THE WHOLE POPULATION THE REMEDY ACTS ON (techne#635). This counted
     # `knowledge` alone while `backfill_vectors` embeds knowledge, OBSERVATIONS and
@@ -3286,10 +3284,9 @@ def check_vector_coverage(config) -> CheckResult:
     # recent work with no signal anywhere. That is the 2026-07-16 incident (0 of
     # 11,000 observations embedded) waiting to recur.
     #
-    # Simpler counts than knowledge deliberately: observations are append-only and
-    # threads rotate their rowid, so neither carries `vec_stale` or supersession —
-    # "present or not" IS the whole question for them, and inventing a richer
-    # predicate here would be a second definition of coverage.
+    # Observations are append-only, so "present or not" is the whole question for
+    # them. A thread whose summary changed keeps its rowid and its old vector, so it
+    # counts as embedded only once backfill has cleared its `vec_stale` (issue 1486).
     #
     # A GRACE WINDOW FOR THE NEWEST ROWS (techne#704). `post_tool_use` captures
     # every Bash call as an observation and only `backfill_vectors` embeds one, so
@@ -3304,8 +3301,8 @@ def check_vector_coverage(config) -> CheckResult:
     # then read as pending forever — a silent green. Age keeps that backlog loud:
     # 883 observations behind is far outside any window.
     #
-    # Threads too, keyed on `updated_at`: a summary re-save re-inserts the row, so
-    # the threads lane leaves a seconds-old tail exactly as observations do. A
+    # Threads too, keyed on `updated_at`: a changed summary is flagged for
+    # re-embedding, so the threads lane leaves a seconds-old tail exactly as observations do. A
     # timestamp SQLite cannot parse yields NULL, which counts as a real gap.
     sibling_gaps: dict[str, int] = {}
     sibling_pending: dict[str, int] = {}
@@ -3313,19 +3310,19 @@ def check_vector_coverage(config) -> CheckResult:
     grace = f"-{int(_VECTOR_TAIL_GRACE.total_seconds())} seconds"
     conn = connect(config.db_path)
     try:
-        for tbl, id_col, ts_col in (
-            ("observations", "id", "timestamp"),
-            ("threads", "rowid", "updated_at"),
+        for tbl, id_col, ts_col, current in (
+            ("observations", "id", "timestamp", ""),
+            ("threads", "rowid", "updated_at", " AND vec_stale = 0"),
         ):
+            is_embedded = f"({id_col} IN (SELECT rowid FROM {tbl}_vec_rowids){current})"
             try:
                 tot = conn.execute(f"SELECT COUNT(*) FROM {tbl}").fetchone()[0]
                 emb = conn.execute(
-                    f"SELECT COUNT(*) FROM {tbl} "
-                    f"WHERE {id_col} IN (SELECT rowid FROM {tbl}_vec_rowids)"
+                    f"SELECT COUNT(*) FROM {tbl} WHERE {is_embedded}"
                 ).fetchone()[0]
                 pending = conn.execute(
                     f"SELECT COUNT(*) FROM {tbl} "
-                    f"WHERE {id_col} NOT IN (SELECT rowid FROM {tbl}_vec_rowids) "
+                    f"WHERE NOT {is_embedded} "
                     f"AND julianday({ts_col}) > julianday('now', ?)",
                     (grace,),
                 ).fetchone()[0]
