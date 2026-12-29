@@ -5,6 +5,10 @@ All notable changes to techne are documented here. Format loosely follows
 
 ## [Unreleased]
 
+### Docs
+
+- **The upgrade command in the install guide says to name every extra you use.** Copied as it was, it removed extras such as `llm` and `codex`. The reference also lists `techne codex`, `techne skills` and `techne agents`, which run without a subcommand.
+
 ## [0.23.0] — 2026-12-29
 
 ### Added
