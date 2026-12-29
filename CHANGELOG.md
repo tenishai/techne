@@ -23,6 +23,7 @@ All notable changes to techne are documented here. Format loosely follows
 
 ### Fixed
 
+- **A thread's parent is the earlier thread most like it, or none.** The score ran backwards, so nearly every thread was given an unrelated parent and the closest matches were refused. It is now the share of the thread's distinctive words the other one has. `threads.link_threshold` is on that new scale, and its default is 0.5 (was 0.05); if you set it yourself, choose a new value. Parents already stored are left as they are (issue #1432).
 - **Reflection reads the end of a long thread.** A prompt shows at most 40 of a thread's observations, and it took the first 40, so the merge, decision or correction at the end was never seen. It now takes the first 10, up to 10 decisions from the middle, and the rest from the end. Each row is numbered by its place in the whole thread (issue #789).
 
 - **The checkpoint saved before a compaction records your last request.** It skipped prompts Claude Code stores as plain text, which is most of them, and could take a message from another session or a skill's text instead. It also reads only the end of the transcript, not the whole file (issue #1268).
