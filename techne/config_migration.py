@@ -67,8 +67,9 @@ VERSION_KEY = "config_version"
 #: ADD A LINE HERE WHENEVER A DEFAULT CHANGES. Otherwise a legacy file pinned at
 #: the old value keeps it, which is the #1070 defect again.
 PAST_DEFAULTS: dict[str, tuple[Any, ...]] = {
-    # 0.85 until 999fd54 (2026-06-11); unreachable in production (see ThreadConfig).
-    "threads.link_threshold": (0.85,),
+    # 0.85 until 999fd54 (2026-06-11), then 0.05 until #1432 (2026-12-28), both on a
+    # scale that ran backwards.
+    "threads.link_threshold": (0.85, 0.05),
     # The five hooks #1020 turned on (2026-09-23). False in every tag v0.9.0..v0.17.0.
     "hooks.capture_bash": (False,),
     "hooks.codex_grep_assist": (False,),

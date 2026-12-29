@@ -86,10 +86,8 @@ def test_session_end_lifecycle_with_link(tmp_path):
     db_path = tmp_path / "lifecycle_link.db"
     init_db(db_path)
     config = Config()
-    config.threads.link_threshold = 0.05  # very lenient — let weak matches through
 
     # First session: save a thread about "kubernetes deployment"
-    # Summaries have no trailing periods to avoid FTS5 syntax errors in link_threads
     session1 = start_session(db_path, project_path="/tmp/p", agent_identity="agent")
     threads1 = [Thread(thread_num=1, label="kubernetes deployment work",
                        summary="Deploying services to kubernetes cluster")]

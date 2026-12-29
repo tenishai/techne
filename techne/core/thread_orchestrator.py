@@ -5,6 +5,7 @@ session's observations and generates per-thread summaries. Threads are the
 unit of continuity — they link across sessions to form a chain of work.
 """
 
+import math
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -306,58 +307,76 @@ Session observations ({len(observations)} total, {len(sampled)} shown):
     return [Thread(thread_num=1, label="session", summary=summary)]
 
 
+#: Words too short to say what a thread is about: "10", "py", "md".
+_MIN_LINK_WORD = 3
+
+
+def _link_words(t: Thread) -> list[str]:
+    text = f"{t.label} {t.summary[:200]}".lower()
+    return sorted({w for w in re.findall(r"[^\W_]+", text) if len(w) >= _MIN_LINK_WORD})
+
+
 def link_threads(
     new_threads: list[Thread],
     session_id: str,
     db_path: Path,
     config: Config,
 ) -> list[tuple[str, str | None]]:
-    """Link new threads to semantically similar threads from recent sessions.
+    """Link each new thread to the thread of another session most like it.
+
+    The score is the share of the new thread's words the candidate also has, each word
+    weighted by how rare it is across all threads: 1.0 has them all, and words every
+    label and summary carries ("session", "tools", "bash") count for almost nothing.
+    Not FTS5's bm25, which has no fixed scale to put a threshold on (issue #1432).
 
     Returns list of (thread_id, parent_thread_id) tuples.
     """
-    from techne.core.search import search_fts
+    from techne.core.database import connect
 
-    links = []
-    for t in new_threads:
-        # Key the link by the SAME id save_threads writes/looks up (thread_row_id):
-        # heuristic threads are stored as `t-<hash>`, so the legacy `{session}-{num}`
-        # key silently missed in save_threads' link_map → parent linkage was lost for
-        # every heuristic (default-detector) session (techne#165).
-        thread_id = thread_row_id(session_id, t)
-        parent_id = None
-
-        results = search_fts(
-            db_path,
-            t.label + " " + t.summary[:200],
-            table="threads",
-            limit=5,
+    if not new_threads:
+        return []
+    links: list[tuple[str, str | None]] = []
+    conn = connect(db_path)
+    try:
+        total = conn.execute("SELECT COUNT(*) FROM threads").fetchone()[0]
+        # Same-session rows are excluded by session_id, not by an id prefix: a heuristic
+        # id is `t-<hash>`, and re-detection would link a thread to its own earlier row
+        # (techne#165).
+        candidates = dict(
+            conn.execute(
+                "SELECT rowid, id FROM threads WHERE session_id != ? AND status != 'stale'",
+                (session_id,),
+            ).fetchall()
         )
-
-        for r in results:
-            candidate_id = r.get("id", "")
-            # Skip same-session candidates by session_id, NOT an id-prefix check: a
-            # heuristic id is `t-<hash>` and does NOT start with the session id, so the
-            # old prefix guard let a thread link to its OWN prior row (e.g. redetect_threads
-            # links before the DELETE) — a self-referential parent. Unmasked now that the
-            # link keys agree (techne#165). The exact session match covers both id forms.
-            if r.get("session_id") == session_id:
-                continue
-            candidate_status = r.get("status", "")
-            if candidate_status == "stale":
-                continue
-            # BM25 is "lower is better"; convert to a 0-1 similarity score.
-            # rank=0 means "no score computed" (unindexed row), not a perfect
-            # match — treat as zero similarity so it never auto-links.
-            bm25 = r.get("rank", 0)
-            similarity = 1.0 / (1.0 + abs(bm25)) if bm25 else 0.0
-            if similarity < config.threads.link_threshold:
-                continue  # not similar enough to link
-            parent_id = candidate_id
-            break
-
-        links.append((thread_id, parent_id))
-
+        having: dict[str, list[int]] = {}
+        for t in new_threads:
+            scores: dict[int, float] = {}
+            weight_total = 0.0
+            for word in _link_words(t):
+                if word not in having:
+                    having[word] = [
+                        r[0]
+                        for r in conn.execute(
+                            "SELECT rowid FROM threads_fts WHERE threads_fts MATCH ?",
+                            (f'{{label summary}} : "{word}"',),
+                        )
+                    ]
+                n = len(having[word])
+                weight = math.log(1 + (total - n + 0.5) / (n + 0.5))
+                weight_total += weight
+                for rowid in having[word]:
+                    if rowid in candidates:
+                        scores[rowid] = scores.get(rowid, 0.0) + weight
+            parent_id = None
+            if scores:
+                # A tie goes to the newer thread.
+                best = max(scores, key=lambda rowid: (scores[rowid], rowid))
+                if scores[best] / weight_total >= config.threads.link_threshold:
+                    parent_id = candidates[best]
+            # Keyed by the id save_threads writes, or the link is lost (techne#165).
+            links.append((thread_row_id(session_id, t), parent_id))
+    finally:
+        conn.close()
     return links
 
 

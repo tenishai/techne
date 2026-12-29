@@ -19,6 +19,8 @@ All notable changes to techne are documented here. Format loosely follows
 
 ### Fixed
 
+- **A thread's parent is the earlier thread most like it, or none.** The score ran backwards, so nearly every thread was given an unrelated parent and the closest matches were refused. It is now the share of the thread's distinctive words the other one has. `threads.link_threshold` is on that new scale, and its default is 0.5 (was 0.05); if you set it yourself, choose a new value. Parents already stored are left as they are (issue #1432).
+
 - **Search by meaning works in the container image.** The image had no embedding model and nothing gave stored rows their vectors, so recall in a container matched words only. The model is now in the image, and each container start on an existing store embeds the rows that have none, including rows stored with an earlier image.
 
 - **Two `techne vectors backfill` runs that start together on a new store no longer fail.** Both tried to create the same index table, and the second stopped with `table knowledge_vec already exists`. Nothing was lost, but its rows waited for the next run.

@@ -59,6 +59,59 @@ def test_heuristic_parent_link_persists_to_real_row(tmp_path):
     assert row[0] == parent_id  # persisted, not NULL
 
 
+def _store_threads(db, threads):
+    """One thread per session: `(session, label, summary)`."""
+    conn = connect(db)
+    for sid, _, _ in threads:
+        conn.execute("INSERT INTO sessions (id, project_path) VALUES (?, '/p')", (sid,))
+    conn.commit()
+    conn.close()
+    for sid, label, summary in threads:
+        save_threads([Thread(thread_num=1, label=label, summary=summary)], sid, db)
+
+
+def _parent(db, label, summary, cfg=None):
+    new = Thread(thread_num=1, label=label, summary=summary)
+    return link_threads([new], "cur", db, cfg or Config())[0][1]
+
+
+# Real labels and summaries share a template, so every pair of threads shares words.
+_MONITOR = ("Session work (Bash)", "9 observations; tools: bash(9); files: monitor.yaml, panel.kt")
+_SIGNING = ("Session work (Bash)", "7 observations; tools: bash(7); files: signing.pem, keystore.jks")
+
+
+def test_threads_that_share_only_template_words_do_not_link(tmp_path):
+    """Issue #1432: the weakest match scored highest, so these two linked."""
+    db = tmp_path / "t.db"
+    _store_threads(db, [("a", *_MONITOR), ("b", *_MONITOR)])
+    assert _parent(db, *_SIGNING) is None
+
+
+def test_a_thread_that_continues_another_links_to_the_best_match(tmp_path):
+    db = tmp_path / "t.db"
+    partial = ("Session work (Bash)", "8 observations; tools: bash(8); files: signing.pem, notes.md")
+    _store_threads(db, [("a", *_MONITOR), ("b", *_SIGNING), ("c", *partial)])
+    assert _parent(db, *_SIGNING) == "b-1"
+
+
+def test_a_stale_thread_is_not_a_parent(tmp_path):
+    db = tmp_path / "t.db"
+    _store_threads(db, [("a", *_MONITOR), ("b", *_SIGNING)])
+    conn = connect(db)
+    conn.execute("UPDATE threads SET status = 'stale' WHERE session_id = 'b'")
+    conn.commit()
+    conn.close()
+    assert _parent(db, *_SIGNING) is None
+
+
+def test_a_thread_with_no_words_or_an_empty_store_links_to_nothing(tmp_path):
+    db = tmp_path / "t.db"
+    _store_threads(db, [])
+    assert _parent(db, *_SIGNING) is None
+    _store_threads(db, [("a", *_MONITOR)])
+    assert _parent(db, "?", "-- \" --") is None
+
+
 def test_link_threads_skips_same_session_heuristic_candidate(tmp_path):
     """techne#165 follow-up: a heuristic thread must not link to its OWN same-session
     prior row. The id is `t-<hash>` (no session prefix), so the old prefix-based self-skip

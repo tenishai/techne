@@ -609,7 +609,7 @@ class TestLinkThreshold:
         assert parent_id is None, f"Expected no parent, got {parent_id}"
 
     def test_link_threshold_allows_strong_match(self, db_path, config):
-        """With a very lenient threshold (0.05), a closely matching candidate IS linked."""
+        """At the default threshold, a closely matching candidate IS linked."""
         # Save a thread in session A; need a real session row for FK
         session_a = start_session(db_path)
         threads_a = [Thread(
@@ -620,7 +620,6 @@ class TestLinkThreshold:
         save_threads(threads_a, session_a, db_path)
 
         # In session B, search with nearly identical label/summary to ensure FTS match
-        config.threads.link_threshold = 0.05
         session_b = start_session(db_path)
         threads_b = [Thread(
             thread_num=1,
