@@ -19,6 +19,10 @@ All notable changes to techne are documented here. Format loosely follows
 
 ### Fixed
 
+- **The code index drops files you deleted or renamed.** Their symbols stayed, so a blast radius could count callers that no longer exist. The next `techne codex index` or `index-all` removes them, and `codex watch` does it as it happens. The watcher also no longer indexes `.venv` and the other skipped directories (issue #1254).
+
+- **`techne codex index` fails when it can't load a language's grammar.** Changed files of that language kept their old symbols and the command still reported success. It now counts them as failed and exits non-zero (issue #1254).
+
 - **Search by meaning works in the container image.** The image had no embedding model and nothing gave stored rows their vectors, so recall in a container matched words only. The model is now in the image, and each container start on an existing store embeds the rows that have none, including rows stored with an earlier image.
 
 - **Two `techne vectors backfill` runs that start together on a new store no longer fail.** Both tried to create the same index table, and the second stopped with `table knowledge_vec already exists`. Nothing was lost, but its rows waited for the next run.
