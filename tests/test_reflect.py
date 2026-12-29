@@ -1543,9 +1543,9 @@ def test_the_cascade_fires_on_or_replace_not_only_on_delete(tmp_path):
 
     database.py's schema comment tells the next implementer that a caller which
     removes a threads row must re-enqueue — and "removes" is not only DELETE.
-    OR REPLACE resolves the conflict by deleting the existing row first, and
-    save_threads picks its verb by whether the thread has a boundary_signal, so
-    the two paths differ. That comment used to carry these numbers as prose; a
+    OR REPLACE resolves the conflict by deleting the existing row first.
+    save_threads is an upsert (#797) and uses neither, so this pins SQLite's
+    behaviour, not save_threads. That comment used to carry these numbers as prose; a
     measured number in a comment is a cached result with no invalidation
     (techne#541), so it is pinned here instead and the comment points at it.
     """
@@ -3199,17 +3199,48 @@ def test_a_fence_in_the_tool_name_or_kind_is_defanged_too():
     assert rendered.count(OBS_FENCE_OPEN) == 1
 
 
-def test_numbering_stops_at_the_prompt_cap_and_the_elided_line_is_inside():
-    """The `[n]` rows issue #1405 will cite: `[MAX_OBS_FOR_PROMPT]` is the last
-    one, and the elided-count line sits inside the fence, unnumbered."""
+def _numbers(rendered: str) -> list[int]:
+    return [int(ln[1:].split("]")[0]) for ln in rendered.splitlines() if ln.startswith("[")]
+
+
+def test_a_long_thread_shows_its_start_and_its_end_by_original_position():
+    """Issue #789: the conclusions of a thread are at its end. Numbers are positions in
+    the whole thread, and the elided line sits inside the fence, unnumbered."""
     from techne.core.reflect import MAX_OBS_FOR_PROMPT, OBS_FENCE_CLOSE, _render_observations
 
-    obs = [{"tool_name": "Bash", "content": f"row {i}"} for i in range(MAX_OBS_FOR_PROMPT + 3)]
-    lines = _render_observations(obs).splitlines()
-    numbered = [ln for ln in lines if ln.startswith("[")]
-    assert len(numbered) == MAX_OBS_FOR_PROMPT
-    assert numbered[-1].startswith(f"[{MAX_OBS_FOR_PROMPT}] ")
-    assert lines[-2] == "… (3 more elided)" and lines[-1] == OBS_FENCE_CLOSE
+    obs = [{"tool_name": "Bash", "content": f"row {i}"} for i in range(1, 101)]
+    rendered = _render_observations(obs)
+    assert _numbers(rendered) == [*range(1, 11), *range(71, 101)]
+    assert len(_numbers(rendered)) == MAX_OBS_FOR_PROMPT
+    assert "[100] [Bash] row 100" in rendered
+    lines = rendered.splitlines()
+    assert lines[lines.index("[10] [Bash] row 10") + 1] == "… (60 elided)"
+    assert lines[-1] == OBS_FENCE_CLOSE
+
+
+def test_a_thread_at_the_prompt_cap_is_shown_whole():
+    from techne.core.reflect import MAX_OBS_FOR_PROMPT, _render_observations
+
+    obs = [{"tool_name": "Bash", "content": "x"} for _ in range(MAX_OBS_FOR_PROMPT)]
+    rendered = _render_observations(obs)
+    assert _numbers(rendered) == list(range(1, MAX_OBS_FOR_PROMPT + 1))
+    assert "elided" not in rendered
+
+
+def test_a_middle_decision_keeps_its_place_and_the_budget_holds():
+    from techne.core.reflect import MAX_OBS_FOR_PROMPT, _render_observations
+
+    def rows(decisions):
+        return [
+            {"tool_name": "Bash", "content": "x", "kind": "decision-shaped" if n in decisions else "fact-shaped"}
+            for n in range(1, 101)
+        ]
+
+    assert _numbers(_render_observations(rows({40}))) == [*range(1, 11), 40, *range(72, 101)]
+    # More than the reserved share: the latest ten, and the end still gets twenty.
+    many = _numbers(_render_observations(rows(set(range(20, 60)))))
+    assert many == [*range(1, 11), *range(50, 60), *range(81, 101)]
+    assert len(many) == MAX_OBS_FOR_PROMPT
 
 
 def test_reflect_prompt_carries_the_fence(tmp_path):

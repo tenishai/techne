@@ -195,7 +195,7 @@ def test_migration_unpins_past_defaults_and_keeps_deliberate_values(tmp_path):
     assert "reflect.emit_max_chars" in report.unpinned
     assert ("reflect.emit_max_chars", 100_000, 45_000) in report.changed
     assert ("hooks.per_turn_recall", False, True) in report.changed
-    assert ("threads.link_threshold", 0.85, 0.05) in report.changed
+    assert ("threads.link_threshold", 0.85, 0.5) in report.changed
     # at today's default already: un-pinned, but not a change of value
     assert "platform" in report.unpinned
     assert all(k != "platform" for k, _, _ in report.changed)

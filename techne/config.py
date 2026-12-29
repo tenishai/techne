@@ -257,9 +257,10 @@ Summarizer = Literal["heuristic", "llm"]
 @dataclass
 class ThreadConfig:
     min_observations: int = 15
-    # 0.05 corresponds to |bm25| ≤ 19, which typical FTS5 matches produce.
-    # The old default of 0.85 (|bm25| ≤ 0.18) was unreachable in production.
-    link_threshold: float = 0.05
+    # Share of a thread's rarity-weighted words another thread must have, 0 to 1.
+    # Measured 2026-12-28 on 7,250 threads: about 30% find a parent at 0.5, and below
+    # 0.4 the best match was mostly an unrelated thread (issue #1432).
+    link_threshold: float = 0.5
     stale_after_days: int = 30
     complete_after_hours: int = 48
     # Heuristic detector configuration. Default to heuristic + heuristic so
@@ -1421,7 +1422,7 @@ class Config:
                 raise ValueError("threads.entity_patterns must be a list")
             # Fallbacks read from the dataclass defaults so a YAML block that
             # omits a field can never drift from the in-code default (#82 — the
-            # old literal 0.85 fallback silently overrode the 0.05 default).
+            # old literal 0.85 fallback silently overrode the default).
             _td = ThreadConfig()
             cfg.threads = ThreadConfig(
                 min_observations=t.get("min_observations", _td.min_observations),

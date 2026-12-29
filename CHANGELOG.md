@@ -17,6 +17,10 @@ All notable changes to techne are documented here. Format loosely follows
 
 - **The `vectors` extra installs fastembed on Python 3.14 too, except on Macs.** onnxruntime, which fastembed needs, now has 3.14 wheels, but none for Intel Macs or for macOS before 14. The default backend there is still model2vec, so an existing index needs no re-embed; set `search.embedding_backend: fastembed` to use fastembed.
 
+### Upgrading
+
+- **Restart your Claude Code sessions and MCP server.** Schema v31 is applied when the store is next opened. The next session start then embeds every thread summary once more, because techne can't tell which ones changed after they were embedded.
+
 ### Fixed
 
 - **Superseding a fact by an uncertain one is refused.** Default search hides uncertain facts, so both used to disappear. `techne knowledge supersede OLD --by NEW` now says how to make NEW current first, and no longer marks NEW uncertain because it depended on OLD (issue #1468).
@@ -34,6 +38,14 @@ All notable changes to techne are documented here. Format loosely follows
 - **`techne doctor` and `techne vectors status` describe an unfinished re-embed correctly.** They said search matched words only until it was done. It also finds, by meaning, the rows embedded so far (issue #1225).
 
 - **The configuration example for `codex_edit_rail_exclude_globs` is valid YAML.** Copying it stopped the config file from loading (issue #1469).
+- **"Tests pass" is no longer backed when code changed after the last run.** `techne_check_evidence` looked only at whether a green run existed. If a file was edited after it, the claim is now `unverifiable` and the answer names the files; the same goes for linters and type checkers. Editing a document (`.md`, `.mdx`, `.rst`, `.adoc`) doesn't count. Files changed through a shell command, such as `sed` or `git checkout`, aren't seen (issue #1474).
+- **The code index drops files you deleted or renamed.** Their symbols stayed, so a blast radius could count callers that no longer exist. The next `techne codex index` or `index-all` removes them, and `codex watch` does it as it happens. The watcher also no longer indexes `.venv` and the other skipped directories (issue #1254).
+
+- **`techne codex index` fails when it can't load a language's grammar.** Changed files of that language kept their old symbols and the command still reported success. It now counts them as failed and exits non-zero (issue #1254).
+- **A thread's parent is the earlier thread most like it, or none.** The score ran backwards, so nearly every thread was given an unrelated parent and the closest matches were refused. It is now the share of the thread's distinctive words the other one has. `threads.link_threshold` is on that new scale, and its default is 0.5 (was 0.05); if you set it yourself, choose a new value. Parents already stored are left as they are (issue #1432).
+- **Reflection reads the end of a long thread.** A prompt shows at most 40 of a thread's observations, and it took the first 40, so the merge, decision or correction at the end was never seen. It now takes the first 10, up to 10 decisions from the middle, and the rest from the end. Each row is numbered by its place in the whole thread (issue #789).
+
+- **The checkpoint saved before a compaction records your last request.** It skipped prompts Claude Code stores as plain text, which is most of them, and could take a message from another session or a skill's text instead. It also reads only the end of the transcript, not the whole file (issue #1268).
 
 - **Search by meaning works in the container image.** The image had no embedding model and nothing gave stored rows their vectors, so recall in a container matched words only. The model is now in the image, and each container start on an existing store embeds the rows that have none, including rows stored with an earlier image.
 
@@ -42,6 +54,8 @@ All notable changes to techne are documented here. Format loosely follows
 - **Storing no longer fails with `database is locked` while `techne vectors backfill` runs.** The backfill held the write lock while the model embedded each batch, so on a store with many new rows another process could wait past its 5-second limit. It now takes the lock only to write the finished batch, and it drops a vector whose row was edited while the model ran, so an older text can't replace a newer one.
 
 - **`techne vectors backfill` needs far less memory on long rows.** The `vectors` extra now requires fastembed 0.10.0, which limits how much text it embeds at once. On 142 rows holding 481 KB of text, peak memory fell from 1,290 MB with fastembed 0.9.1 to about 300 MB. An agent limited to 1 GB could be killed by that peak at every start (tenishai/daedalus#352). The default model's vectors are identical in both versions, so an existing index needs no re-embed.
+
+- **Search by meaning follows a thread's current summary.** A thread is updated in place as its session goes on, but its vector was made once, from whichever summary the first `techne vectors backfill` saw, and later summaries never replaced it. A new thread could also inherit the vector of a deleted one. Changed summaries are now embedded again, and `techne vectors status` and `techne doctor` count them as not embedded until then (#1486).
 
 ## [0.22.0] — 2026-12-24
 

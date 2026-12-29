@@ -50,7 +50,7 @@ threads:
   detector: heuristic         # 'heuristic' (default, no LLM) or 'llm'
   summarizer: heuristic       # 'heuristic' (default, no LLM) or 'llm' (one call per thread)
   min_observations: 15        # below this the LLM detector collapses to single-thread; heuristic always runs
-  link_threshold: 0.05        # BM25-derived similarity threshold for cross-session linking
+  link_threshold: 0.5         # share of a thread's distinctive words another session's thread needs to be its parent
   complete_after_hours: 48    # active → completed if no resume_points and stale
   stale_after_days: 30        # completed → stale
   # Thread-summary sync on Stop, which fires every turn (#1187): re-send a thread

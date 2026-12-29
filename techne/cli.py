@@ -6098,9 +6098,9 @@ def vectors_backfill(ctx, do_tags, all_tags, no_download):
     # NO backend_available() GATE HERE (#408). This command is the string
     # `vectors:coverage` hands the operator as its remedy, and an early exit made
     # that remedy do nothing on exactly the install the orphan sweep exists for:
-    # sqlite-vec present, no model. Threads keep rotating rowids and stranding
-    # embeddings whether or not a backend exists, so the doctor kept reporting
-    # dangling rows with no way to clear them. Hoisting the sweep inside
+    # sqlite-vec present, no model. Pruned threads and hard-deleted knowledge
+    # rows strand embeddings whether or not a backend exists, so the doctor kept
+    # reporting dangling rows with no way to clear them. Hoisting the sweep inside
     # backfill_vectors was not enough — a duplicate gate one frame up defeated it.
     #
     # backfill_vectors owns the decision now: it sweeps first (pure SQL, needs the
@@ -6414,6 +6414,8 @@ def codex_index(ctx, repo, languages, lsp, rebuild):
             f"Swept:   {src.last_swept} symbols for paths the skip list excludes "
             f"(#613 — stored before the current skip list)"
         )
+    if src.last_gone:
+        click.echo(f"Purged:  {len(src.last_gone)} file(s) that no longer exist")
     click.echo(f"Totals:  {s['symbols']} symbols  {s['edges']} edges  {s['files']} files")
 
     rep = _import_resolve_pass(db_path)
@@ -6428,8 +6430,8 @@ def codex_index(ctx, repo, languages, lsp, rebuild):
         # stale exactly where this output otherwise reads as success (#610).
         raise click.ClickException(
             f"{src.last_failed} file(s) failed to index and kept their PREVIOUS rows — "
-            "the graph is stale for those paths. See the codex_index_failed tracebacks "
-            "in the log (tenishai/techne#610)."
+            "the graph is stale for those paths. See codex_index_failed and "
+            "codex_grammar_* in the log (tenishai/techne#610)."
         )
 
     if lsp:
@@ -6490,6 +6492,7 @@ def codex_index_all(ctx, languages, rebuild):
         elif rebuild:
             forced = ", reparsed (--rebuild)"
         swept = f", swept {src.last_swept} excluded" if src.last_swept else ""
+        gone = f", purged {len(src.last_gone)} deleted file(s)" if src.last_gone else ""
         # Reported per-repo rather than raised: this loop is a sweep over many repos
         # and one bad repo must not hide the rest. The summary below is what makes
         # the run non-zero.
@@ -6497,7 +6500,7 @@ def codex_index_all(ctx, languages, rebuild):
         total_failed += src.last_failed
         rep = _import_resolve_pass(db_path)
         click.echo(
-            f"reindexed {root}: {count} symbols{forced}{swept}{failed}"
+            f"reindexed {root}: {count} symbols{forced}{swept}{gone}{failed}"
             f"; resolved {rep['resolved']} calls, {rep['scope_resolved']} same-file, "
             f"{rep['external']} external"
         )
@@ -6859,6 +6862,8 @@ def evidence_cmd(ctx, session_id, since):
         if t.errors is not None:
             parts.append(f"errors={t.errors}")
         tests_str = f"{'GREEN' if t.suite_green else 'RED'} ({', '.join(parts)})"
+        if t.suite_green and t.edited_after:
+            tests_str += f"; {len(t.edited_after)} file(s) edited after the last run"
     click.echo(f"Tests: {tests_str}")
 
 

@@ -6,7 +6,7 @@ from pathlib import Path
 
 from techne.core import migrator
 
-SCHEMA_VERSION = 30
+SCHEMA_VERSION = 31
 
 # THE ONE ON-DISK TIMESTAMP SHAPE (#515). Every TEXT timestamp column is compared
 # LEXICALLY by SQLite, so the storage format IS the ordering primitive — a second
@@ -251,7 +251,11 @@ CREATE TABLE IF NOT EXISTS threads (
     status TEXT NOT NULL DEFAULT 'active',
     parent_thread_id TEXT REFERENCES threads(id),
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    -- 1 until backfill_vectors has embedded this summary (issue 1486). A new row starts
+    -- at 1 because SQLite can give it a deleted thread's rowid, and with it that
+    -- thread's vector.
+    vec_stale INTEGER NOT NULL DEFAULT 1
 );
 CREATE INDEX IF NOT EXISTS idx_threads_session ON threads(session_id);
 CREATE INDEX IF NOT EXISTS idx_threads_status ON threads(status);
@@ -1802,4 +1806,13 @@ END;
             ):
                 _add_column_if_missing(conn, "sessions", col, decl)
         conn.execute("INSERT INTO schema_version (version) VALUES (30)")
+    if from_version < 31 and to_version >= 31:
+        # Issue 1486: threads get the staleness flag knowledge has had since v19. The
+        # default of 1 marks every existing thread, on purpose: a summary edited before
+        # this step may still carry its old vector, and nothing recorded which.
+        if conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='threads'"
+        ).fetchone():
+            _add_column_if_missing(conn, "threads", "vec_stale", "INTEGER NOT NULL DEFAULT 1")
+        conn.execute("INSERT INTO schema_version (version) VALUES (31)")
     conn.commit()

@@ -373,7 +373,8 @@ exception: they *are* payable, which is why they self-heal rather than being ret
 > obvious from re-reading the code.
 >
 > **Verify before you write `high`.** The observations in a prompt are an index, not
-> evidence — the first slice of the thread, each line clipped. A `high` entry that names a
+> evidence — a long thread shows only its start, a few decisions from its middle and its
+> end, each line clipped. A `high` entry that names a
 > number, an issue or PR, a state or a mechanism gets checked against the source first
 > (`gh issue view`, `gh pr view`, `git log`, `sqlite3` on the store). If you cannot check
 > it, write it at `medium` and say what is unconfirmed, or leave it out. This holds under
