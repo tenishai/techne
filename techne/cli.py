@@ -1,6 +1,9 @@
 """techne CLI — human interface for inspecting and managing agent memory."""
 
 import json
+import sys
+from collections.abc import Callable, Iterator, Sized
+from contextlib import contextmanager
 from pathlib import Path
 
 import click
@@ -59,6 +62,26 @@ class _AliasedGroup(click.Group):
         if cmd is not None and name in self.ALIASES:
             name = cmd.name
         return name, cmd, rest
+
+
+@contextmanager
+def _limit_notice(rows: Sized, limit: int, fetch_all: Callable[[], Sized]) -> Iterator[None]:
+    """Wrap a listing's output and say on stderr when `limit` left rows out (issue 1452).
+
+    `fetch_all` runs the listing's own query with no limit (SQLite reads LIMIT -1 that
+    way), so the total can't drift from what the listing matches. It is called only
+    when the list is full. Off a terminal the notice prints before and after the rows,
+    so it survives both `2>&1 | head` and `2>&1 | tail -1`.
+    """
+    total = len(fetch_all()) if len(rows) == limit else len(rows)
+    if total <= len(rows):
+        yield
+        return
+    notice = f"{len(rows)} of {total} shown; use --limit {total} to see all"
+    if not sys.stderr.isatty():
+        click.echo(notice, err=True)
+    yield
+    click.echo(notice, err=True)
 
 
 def _version_string() -> str:
@@ -710,7 +733,6 @@ def doctor(ctx, vacuum, liveness):
     (techne#887), with the `techne knowledge supersede` command for each.
     Advisory: it never changes the exit code and never writes.
     """
-    import sys
 
     config = ctx.obj["config"]
     if not config.db_path.exists():
@@ -804,7 +826,7 @@ def doctor(ctx, vacuum, liveness):
 @main.group(invoke_without_command=True)
 @click.option("--active", is_flag=True, help="Only show threads with unfinished resume points")
 @click.option("--topic", default="", help="Search threads by topic")
-@click.option("--limit", default=20, help="Max results")
+@click.option("--limit", default=20, show_default=True, help="Max results")
 @click.pass_context
 def threads(ctx, active, topic, limit):
     """List recent threads across sessions (or run a subcommand)."""
@@ -833,22 +855,24 @@ def threads(ctx, active, topic, limit):
                 click.echo()
         else:
             query = "SELECT id, label, summary, resume_points, status, updated_at FROM threads"
-            params: list = []
             if active:
                 query += (
                     " WHERE status = 'active' AND resume_points IS NOT NULL AND resume_points != ''"
                 )
             query += " ORDER BY updated_at DESC LIMIT ?"
-            params.append(limit)
 
-            rows = conn.execute(query, params).fetchall()
-            for r in rows:
-                status_tag = f" [{r['status']}]" if r["status"] != "active" else ""
-                click.echo(f"  {r['id'][:20]}...{status_tag}  {r['label']}")
-                click.echo(f"    {r['summary'][:200]}")
-                if r["resume_points"]:
-                    click.echo(f"    Resume: {r['resume_points'][:200]}")
-                click.echo()
+            def fetch(n):
+                return conn.execute(query, (n,)).fetchall()
+
+            rows = fetch(limit)
+            with _limit_notice(rows, limit, lambda: fetch(-1)):
+                for r in rows:
+                    status_tag = f" [{r['status']}]" if r["status"] != "active" else ""
+                    click.echo(f"  {r['id'][:20]}...{status_tag}  {r['label']}")
+                    click.echo(f"    {r['summary'][:200]}")
+                    if r["resume_points"]:
+                        click.echo(f"    Resume: {r['resume_points'][:200]}")
+                    click.echo()
     finally:
         conn.close()
 
@@ -1156,8 +1180,8 @@ def search(ctx, query, table, limit):
 
 
 @main.command()
-@click.option("--days", default=7, help="Number of days to show")
-@click.option("--limit", default=20)
+@click.option("--days", default=7, show_default=True, help="Number of days to show")
+@click.option("--limit", default=20, show_default=True, help="Max sessions")
 @click.pass_context
 def history(ctx, days, limit):
     """Show session history with thread summaries."""
@@ -1172,33 +1196,37 @@ def history(ctx, days, limit):
 
     conn = connect(config.db_path)
     try:
-        rows = conn.execute(
-            """SELECT id, started_at, ended_at, project_path, agent_identity,
-                      summary, summary_llm, summary_heuristic
-               FROM sessions
-               WHERE started_at > datetime('now', ? || ' days')
-               ORDER BY started_at DESC LIMIT ?""",
-            (f"-{days}", limit),
-        ).fetchall()
 
-        for s in rows:
-            ended = s["ended_at"] or "active"
-            click.echo(f"  {s['started_at']}  {s['id'][:16]}...  [{ended}]")
-            if s["project_path"]:
-                click.echo(f"    Project: {s['project_path']}")
-            summary = effective_summary(s)
-            if summary:
-                click.echo(f"    {summary[:300]}")
-
-            # Show threads for this session
-            threads = conn.execute(
-                "SELECT label, status FROM threads WHERE session_id = ? ORDER BY thread_num",
-                (s["id"],),
+        def fetch(n):
+            return conn.execute(
+                """SELECT id, started_at, ended_at, project_path, agent_identity,
+                          summary, summary_llm, summary_heuristic
+                   FROM sessions
+                   WHERE started_at > datetime('now', ? || ' days')
+                   ORDER BY started_at DESC LIMIT ?""",
+                (f"-{days}", n),
             ).fetchall()
-            if threads:
-                labels = ", ".join(f"{t['label']}[{t['status']}]" for t in threads)
-                click.echo(f"    Threads: {labels}")
-            click.echo()
+
+        rows = fetch(limit)
+        with _limit_notice(rows, limit, lambda: fetch(-1)):
+            for s in rows:
+                ended = s["ended_at"] or "active"
+                click.echo(f"  {s['started_at']}  {s['id'][:16]}...  [{ended}]")
+                if s["project_path"]:
+                    click.echo(f"    Project: {s['project_path']}")
+                summary = effective_summary(s)
+                if summary:
+                    click.echo(f"    {summary[:300]}")
+
+                # Show threads for this session
+                threads = conn.execute(
+                    "SELECT label, status FROM threads WHERE session_id = ? ORDER BY thread_num",
+                    (s["id"],),
+                ).fetchall()
+                if threads:
+                    labels = ", ".join(f"{t['label']}[{t['status']}]" for t in threads)
+                    click.echo(f"    Threads: {labels}")
+                click.echo()
     finally:
         conn.close()
 
@@ -1229,19 +1257,23 @@ def _knowledge_types() -> click.Choice:
 @knowledge.command("list")
 @click.option("--type", "ktype", type=_knowledge_types(), help=_KNOWLEDGE_TYPE_HELP)
 @click.option("--tags", default="")
-@click.option("--limit", default=50)
+@click.option("--limit", default=50, show_default=True, help="Max entries")
 @click.pass_context
 def knowledge_list(ctx, ktype, tags, limit):
     """List knowledge entries."""
     config = ctx.obj["config"]
     from techne.core.knowledge import list_entries
 
-    entries = list_entries(config.db_path, type=ktype, tags=tags or None, limit=limit)
-    for e in entries:
-        click.echo(f"  [{e['id']}] [{e['type']}] ({e['confidence']}) {e['content'][:200]}")
-        if e["tags"]:
-            click.echo(f"    Tags: {e['tags']}")
-        click.echo()
+    def fetch(n):
+        return list_entries(config.db_path, type=ktype, tags=tags or None, limit=n)
+
+    entries = fetch(limit)
+    with _limit_notice(entries, limit, lambda: fetch(-1)):
+        for e in entries:
+            click.echo(f"  [{e['id']}] [{e['type']}] ({e['confidence']}) {e['content'][:200]}")
+            if e["tags"]:
+                click.echo(f"    Tags: {e['tags']}")
+            click.echo()
 
 
 @knowledge.command("add")
@@ -3010,7 +3042,6 @@ def _vector_next_steps(db_path: Path) -> list[str]:
 def _interactive() -> bool:
     """Both ends a terminal: with `techne init > log` the prompt would go into the log
     and init would look hung (#1030 r1)."""
-    import sys
 
     return sys.stdin.isatty() and sys.stdout.isatty()
 
@@ -3534,7 +3565,6 @@ def observe(
     than letting the model call the MCP tool. Content comes from --content or, if
     omitted, stdin — so multi-line payloads can be piped in.
     """
-    import sys
 
     from techne.core.state import record_observation
 
@@ -3590,7 +3620,6 @@ def deposit(ctx, target, session_id, content, tool_name, agent_identity, tier):
     techne.db, i.e. the value drain.py's TECHNE_HOME points at).  The db is
     auto-created if the directory exists but the db does not.
     """
-    import sys
 
     from techne.config import Config
     from techne.core.state import record_observation
@@ -4186,7 +4215,7 @@ def reflect(ctx):
     default="pending",
     help="Filter by candidate status",
 )
-@click.option("--limit", default=50, help="Max candidates to show")
+@click.option("--limit", default=50, show_default=True, help="Max candidates to show")
 @click.option("--show-raw", is_flag=True, help="Include the raw LLM response")
 @click.pass_context
 def reflect_review(ctx, status, limit, show_raw):
@@ -4198,46 +4227,54 @@ def reflect_review(ctx, status, limit, show_raw):
         click.echo("techne not initialized. Run: techne init")
         return
 
-    rows = list_candidates(config.db_path, status=status, limit=limit)
+    def fetch(n):
+        return list_candidates(config.db_path, status=status, limit=n)
+
+    rows = fetch(limit)
     if not rows:
         click.echo(f"No candidates with status='{status}'.")
         return
 
-    for r in rows:
-        click.echo(f"#{r['id']}  [{r['status']}]  {r['scope']}/{r['type']}  conf={r['confidence']}")
-        click.echo(f"  {r['content']}")
-        if r.get("revised_content"):
-            # The proposal stays above; this is what was applied (techne#952).
-            click.echo(f"  revised to: {r['revised_content']}")
-            if r.get("decision_reason"):
-                click.echo(f"  reason: {r['decision_reason']}")
-        if r["tags"]:
-            click.echo(f"  tags: {r['tags']}")
-        click.echo(
-            f"  src: session={r['source_session_id'][:16]}  "
-            f"thread={r['source_thread_id']}  model={r['model_used']}"
-        )
-        click.echo(f"  created: {r['created_at']}")
-        if r["status"] == "promoted" and r.get("promoted_to_id"):
-            click.echo(f"  promoted_to: knowledge.id={r['promoted_to_id']}")
-        # Faithfulness gate (techne#217): flag merge/supersede candidates where
-        # the replacement was found to drop a load-bearing source claim.
-        # faithfulness_ok: NULL=unchecked, 1=faithful, 0=unfaithful.
-        faith_ok = r.get("faithfulness_ok")
-        if faith_ok == 0:
-            warning = r.get("faithfulness_warning") or "a source claim may have been dropped"
-            click.echo(f"  ⚠ FAITHFULNESS WARNING: {warning}")
-            click.echo("    This candidate may drop a load-bearing claim from its source entries.")
+    with _limit_notice(rows, limit, lambda: fetch(-1)):
+        for r in rows:
             click.echo(
-                "    Review carefully before promoting. (Run: techne reflect promote --help)"
+                f"#{r['id']}  [{r['status']}]  {r['scope']}/{r['type']}  conf={r['confidence']}"
             )
-        elif faith_ok == 1:
-            click.echo("  ✓ faithfulness: ok")
-        # faith_ok IS NULL: unchecked — silently omit so the noise level stays low.
-        if show_raw and r.get("raw_response"):
-            click.echo("  --- raw LLM response ---")
-            click.echo("  " + (r["raw_response"][:1000].replace("\n", "\n  ")))
-        click.echo()
+            click.echo(f"  {r['content']}")
+            if r.get("revised_content"):
+                # The proposal stays above; this is what was applied (techne#952).
+                click.echo(f"  revised to: {r['revised_content']}")
+                if r.get("decision_reason"):
+                    click.echo(f"  reason: {r['decision_reason']}")
+            if r["tags"]:
+                click.echo(f"  tags: {r['tags']}")
+            click.echo(
+                f"  src: session={r['source_session_id'][:16]}  "
+                f"thread={r['source_thread_id']}  model={r['model_used']}"
+            )
+            click.echo(f"  created: {r['created_at']}")
+            if r["status"] == "promoted" and r.get("promoted_to_id"):
+                click.echo(f"  promoted_to: knowledge.id={r['promoted_to_id']}")
+            # Faithfulness gate (techne#217): flag merge/supersede candidates where
+            # the replacement was found to drop a load-bearing source claim.
+            # faithfulness_ok: NULL=unchecked, 1=faithful, 0=unfaithful.
+            faith_ok = r.get("faithfulness_ok")
+            if faith_ok == 0:
+                warning = r.get("faithfulness_warning") or "a source claim may have been dropped"
+                click.echo(f"  ⚠ FAITHFULNESS WARNING: {warning}")
+                click.echo(
+                    "    This candidate may drop a load-bearing claim from its source entries."
+                )
+                click.echo(
+                    "    Review carefully before promoting. (Run: techne reflect promote --help)"
+                )
+            elif faith_ok == 1:
+                click.echo("  ✓ faithfulness: ok")
+            # faith_ok IS NULL: unchecked — silently omit so the noise level stays low.
+            if show_raw and r.get("raw_response"):
+                click.echo("  --- raw LLM response ---")
+                click.echo("  " + (r["raw_response"][:1000].replace("\n", "\n  ")))
+            click.echo()
 
 
 @reflect.command("emit")
@@ -4949,11 +4986,10 @@ def library_cards_list(ctx, limit):
     from techne.core.cards import count_pending_cards, pending_cards
 
     rows = pending_cards(config.db_path, limit=limit)
-    total = count_pending_cards(config.db_path)
-    shown = f" ({len(rows)} shown; --limit {total} shows all)" if len(rows) < total else ""
-    click.echo(f"Pending cards: {total}{shown}")
-    for r in rows:
-        click.echo(f"  #{r['id']}  {r['content'][:70]}")
+    with _limit_notice(rows, limit, lambda: pending_cards(config.db_path, limit=-1)):
+        click.echo(f"Pending cards: {count_pending_cards(config.db_path)}")
+        for r in rows:
+            click.echo(f"  #{r['id']}  {r['content'][:70]}")
 
 
 @main.group(invoke_without_command=True)
@@ -5113,7 +5149,6 @@ def architect_add(ctx, name, source, surveyed, body, body_file, verdict, surveye
     way, one layer down. This writes through the same store API `ingest` writes through
     after parsing, so there is no format to get wrong.
     """
-    import sys
     from datetime import datetime, timezone
 
     config = ctx.obj["config"]
@@ -5695,7 +5730,7 @@ def architect_targets(ctx):
 
 @architect.command("applies")
 @click.argument("target")
-@click.option("--limit", default=100)
+@click.option("--limit", default=100, show_default=True)
 @click.pass_context
 def architect_applies(ctx, target, limit):
     """List patterns tagged as applying to TARGET (see techne.core.patterns.known_targets())."""
@@ -5703,12 +5738,16 @@ def architect_applies(ctx, target, limit):
     from techne.core.architect import architect_db
     from techne.core.patterns import patterns_for_target
 
-    hits = patterns_for_target(architect_db(config), target, limit=limit)
+    def fetch(n):
+        return patterns_for_target(architect_db(config), target, limit=n)
+
+    hits = fetch(limit)
     if not hits:
         click.echo(f"No patterns apply to {target!r}.")
         return
-    for h in hits:
-        click.echo(f"  {h['id']}  {h['name']}")
+    with _limit_notice(hits, limit, lambda: fetch(-1)):
+        for h in hits:
+            click.echo(f"  {h['id']}  {h['name']}")
 
 
 @architect.command("realized")
@@ -5788,12 +5827,16 @@ def architect_unrealized(ctx, topic, limit):
     from techne.core.architect import architect_db
     from techne.core.patterns import unrealized_patterns
 
-    hits = unrealized_patterns(architect_db(config), topic=topic, limit=limit)
+    def fetch(n):
+        return unrealized_patterns(architect_db(config), topic=topic, limit=n)
+
+    hits = fetch(limit)
     if not hits:
         click.echo("Every active pattern has a recorded outcome.")
         return
-    for h in hits:
-        click.echo(f"  {h['id']}  [{h['topic'] or '(untopiced)'}]  {h['name']}")
+    with _limit_notice(hits, limit, lambda: fetch(-1)):
+        for h in hits:
+            click.echo(f"  {h['id']}  [{h['topic'] or '(untopiced)'}]  {h['name']}")
 
 
 @architect.command("backfill")

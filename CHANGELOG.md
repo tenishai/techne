@@ -35,6 +35,8 @@ All notable changes to techne are documented here. Format loosely follows
 
 - **`techne librarian cards list` reports the real number of pending cards**, and `--limit` above 25 works (issue #1452).
 
+- **A list cut short by `--limit` says so.** `techne threads`, `history`, `knowledge list`, `reflect review`, `architect applies`, `architect unrealized` and `librarian cards list` stopped at their limit in silence, so part of a list read as all of it. They now print a line such as `100 of 187 shown; use --limit 187 to see all` on stderr, and `--help` shows each default (issue #1452).
+
 - **`techne doctor` and `techne vectors status` describe an unfinished re-embed correctly.** They said search matched words only until it was done. It also finds, by meaning, the rows embedded so far (issue #1225).
 
 - **The configuration example for `codex_edit_rail_exclude_globs` is valid YAML.** Copying it stopped the config file from loading (issue #1469).
