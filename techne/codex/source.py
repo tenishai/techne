@@ -23,8 +23,9 @@ Key design decisions
   that appear outside any function or class definition.
 
 * Lazy grammar imports:  tree_sitter_python / _typescript / _go are
-  optional extras (tenish-techne[codex]).  Missing grammars degrade gracefully:
-  files for that language are silently skipped.
+  optional extras (tenish-techne[codex]).  When one is missing, a new, changed or
+  forced file of that language fails and keeps its previous rows; an unchanged
+  file is skipped as usual.
 
 * Watch mode:  a watchdog Observer calls
   _index_file() on each changed file through a Debouncer.
@@ -147,7 +148,8 @@ class _GrammarCache:
 
     def forget_failures(self) -> None:
         """Let a language whose grammar failed to load be tried again. Kept until the
-        caller asks, so one broken grammar is reported once a walk, not once a file."""
+        caller asks: a walk asks once, so it reports a broken grammar once, and the
+        watcher asks at every edit, so it picks up one installed while it runs."""
         with self._lock:
             for language in [name for name, lang in self._langs.items() if lang is None]:
                 del self._langs[language]
@@ -1141,8 +1143,8 @@ def index_file(db_path: Path, file_path: Path, repo_root: Path) -> int:
     (incremental — an unchanged file is a no-op via its stored hash).
 
     Stays best-effort and int-returning for its existing callers (the
-    reindex-on-edit rail, techne#301); the traceback is already logged by
-    _index_file. Callers that must distinguish "unchanged" from "failed" should
+    reindex-on-edit rail, techne#301): a failure returns 0, and its cause is already
+    logged, by _index_file or, for a missing grammar, by the grammar cache. Callers that must distinguish "unchanged" from "failed" should
     use _index_file_safe or catch IndexFailure directly."""
     count, _failed = _index_file_safe(db_path, file_path, repo_root)
     return count
@@ -1349,14 +1351,13 @@ class RepoSource:
         CLEARED ONLY WHEN EVERY STORED FILE WAS ACTUALLY RE-PARSED, which is a
         stronger predicate than "nothing raised" and had to be (Prudence, #872
         r2). `failed` counts only `IndexFailure`, and `_index_file` returns 0
-        WITHOUT raising on three paths — an unknown extension, an `OSError` on
-        read, and a missing grammar, whose empty parse rolls the delete back so
-        the file keeps its pre-migration rows. `_walk_repo` also never visits a
+        WITHOUT raising for an unknown extension and for an `OSError` on read (and,
+        until techne#1254, for a missing grammar). `_walk_repo` also never visits a
         file whose language is outside `self._languages`. Every one of those
         leaves `failed == 0`, so a weaker predicate discharged the one-shot debt
         while those files kept the very rows the reparse existed to replace.
-        Reproduced two ways: with the grammar absent (`symbols 0, forced_by 4,
-        failed 0`, debt gone, column still empty), and with
+        Reproduced two ways at the time: with the grammar absent (`symbols 0,
+        forced_by 4, failed 0`, debt gone, column still empty), and with
         `codex index --language typescript` on a mixed repo, after which the
         NEXT full-language run reported `forced_by None` — techne#864 again,
         through the mechanism that fixed it.
