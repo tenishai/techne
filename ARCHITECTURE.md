@@ -1,7 +1,7 @@
 ---
 card: repo-card:techne
-updated: 2026-11-23
-anchor: pyproject.toml sha=617e41d642cbe0866a42547397a91b148401302d
+updated: 2026-12-29
+anchor: pyproject.toml sha=cffa34dd30368ba28530c8df6bb071b262941225
 ---
 # techne — repo card
 

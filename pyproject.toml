@@ -59,7 +59,12 @@ vectors = [
 # `llm` enables the optional operator-model path for autonomous/headless
 # reflect/consolidate/claims. The default resident emit/ingest path needs no
 # model dep.
-llm = ["litellm>=1.0"]
+#
+# Pinned exactly after litellm 1.107.0 shipped a credential stealer on PyPI
+# (2026-10-21): an open lower bound lets any install take whatever is newest. cabal
+# and daedalus pin the same version, and an exact pin that differs from theirs can't
+# be installed beside them, so move all three together. Keep `dev` below the same.
+llm = ["litellm==1.104.2"]
 # `security` installs pip-audit for techne.security.shell_guard.audit_install
 # (techne#120), a standalone helper. Nothing in techne calls shell_guard (techne has
 # no shell-exec path), so this extra changes nothing techne does; it is for code that
@@ -100,7 +105,7 @@ dev = [
     # core count. 101s -> 26s on 6 cores; ~2x on the retired 2-core runners.
     "pytest-xdist>=3.6",
     "ruff>=0.5.0",
-    "litellm>=1.0",
+    "litellm==1.104.2",  # as in `llm`
 ]
 
 [project.scripts]
