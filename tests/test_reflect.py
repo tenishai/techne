@@ -1543,9 +1543,9 @@ def test_the_cascade_fires_on_or_replace_not_only_on_delete(tmp_path):
 
     database.py's schema comment tells the next implementer that a caller which
     removes a threads row must re-enqueue — and "removes" is not only DELETE.
-    OR REPLACE resolves the conflict by deleting the existing row first, and
-    save_threads picks its verb by whether the thread has a boundary_signal, so
-    the two paths differ. That comment used to carry these numbers as prose; a
+    OR REPLACE resolves the conflict by deleting the existing row first.
+    save_threads is an upsert (#797) and uses neither, so this pins SQLite's
+    behaviour, not save_threads. That comment used to carry these numbers as prose; a
     measured number in a comment is a cached result with no invalidation
     (techne#541), so it is pinned here instead and the comment points at it.
     """
