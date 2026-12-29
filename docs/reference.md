@@ -256,9 +256,11 @@ techne bindings [--json]                   # what each of the four domains resol
 See [Bundled procedures](install.md#bundled-procedures).
 
 ```
+techne skills                              # the same as `techne skills status`
 techne skills install [--force]            # /self-care, /techne-promote + the research stubs
 techne skills status                       # current / outdated / user-modified / absent
 techne skills remove                       # remove only the copies techne wrote and still owns
+techne agents                              # the same as `techne agents status`
 techne agents install [--force]            # the research-readonly subagent definition
 techne agents status                       # unchanged / edited / widened / absent
 techne agents remove                       # remove only the copies techne wrote and still owns
@@ -621,6 +623,7 @@ techne architect unrealized [--topic T] [--limit N]
 The code graph: symbols and the calls, imports and uses between them. Each repo has its own db.
 
 ```
+techne codex                               # every indexed repo with its symbol, edge and file counts
 techne codex index PATH [--language LIST] [--rebuild] [--lsp]
                                            # ingest a repo (Tree-sitter; needs the [codex] extra)
                                            #   → writes codex/<slug>-<hash>.db for THAT repo

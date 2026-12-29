@@ -37,10 +37,15 @@ and Apple system builds can't, and pipx uses the Python it was installed with. P
 another with `pipx install --python <path-to-python> ...`, or use
 `uv tool install --managed-python ...`; `techne init` says which case you are in.
 
+If the Python under techne changes, the Claude Code hook launcher repairs the install itself
+in most cases.
+
 ## Upgrading
 
 Upgrade with `pipx install --force "tenish-techne[recommended]"`
 (a plain `pipx install` on an already-installed techne refuses without `--force`).
+Name every extra you use, for example `"tenish-techne[recommended,llm]"`: `--force` builds
+the environment again, so an extra you leave out is gone.
 
 **Upgrading from 0.18.1 or earlier:** the distribution was renamed from `techne` to
 `tenish-techne` in 0.18.2 (the `techne` command and import are unchanged). pipx keeps
