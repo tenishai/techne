@@ -6,6 +6,7 @@ import pytest
 
 from techne.core.database import connect, init_db
 from techne.core.evidence import check_claims, query_turn_evidence
+from techne.hooks.post_tool_use import summarize
 
 RUN = ("Bash", "Ran: pytest -q\nOutput: 12 passed in 0.50s")
 LINT = ("Bash", "Ran: ruff check .\nOutput: All checks passed!")
@@ -67,7 +68,30 @@ def test_every_check_has_to_have_seen_the_edit(verdict):
     assert verdict("checks_green", LINT, MYPY)["status"] == "backed"
     assert verdict("checks_green", LINT, MYPY, edit("/p/a.py"))["status"] == "unverifiable"
     # mypy ran again and ruff did not, so ruff's result is about the old code.
-    assert verdict("checks_green", LINT, edit("/p/a.py"), MYPY)["status"] == "unverifiable"
+    v = verdict("checks_green", LINT, edit("/p/a.py"), MYPY)
+    assert v["status"] == "unverifiable"
+    assert v["detail"].startswith("ruff reported")
+
+
+@pytest.mark.parametrize(
+    ("tool", "tool_input", "named"),
+    [
+        ("NotebookEdit", {"notebook_path": "/p/é.ipynb", "new_source": "x"}, "/p/é.ipynb"),
+        ("MultiEdit", {"file_path": "/p/a.py", "edits": []}, "/p/a.py"),
+        ("NotebookEdit", {"new_source": "x" * 900, "notebook_path": "/p/n.ipynb"}, "NotebookEdit"),
+        ("Write", {"file_path": "/p/requirements.txt", "content": "x"}, "/p/requirements.txt"),
+    ],
+    ids=["notebook", "multi-edit", "path cut off", "a .txt build input"],
+)
+def test_every_edit_tool_counts_as_the_hook_stores_it(verdict, tool, tool_input, named):
+    v = verdict("tests_green", RUN, (tool, summarize(tool, tool_input, "ok")))
+    assert v["status"] == "unverifiable"
+    assert named in v["detail"]
+
+
+def test_a_document_changed_with_another_edit_tool_does_not_count(verdict):
+    row = ("MultiEdit", summarize("MultiEdit", {"file_path": "/p/README.md"}, "ok"))
+    assert verdict("tests_green", RUN, row)["status"] == "backed"
 
 
 def test_a_long_list_of_files_is_cut(verdict):

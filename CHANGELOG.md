@@ -19,7 +19,7 @@ All notable changes to techne are documented here. Format loosely follows
 
 ### Fixed
 
-- **"Tests pass" is no longer backed when code changed after the last run.** `techne_check_evidence` looked only at whether a green run existed. If a file was edited after it, the claim is now `unverifiable` and the answer names the files; the same goes for linters and type checkers. Editing a document (`.md`, `.mdx`, `.rst`, `.txt`, `.adoc`) doesn't count. Files changed through a shell command, such as `sed` or `git checkout`, aren't seen (issue #1474).
+- **"Tests pass" is no longer backed when code changed after the last run.** `techne_check_evidence` looked only at whether a green run existed. If a file was edited after it, the claim is now `unverifiable` and the answer names the files; the same goes for linters and type checkers. Editing a document (`.md`, `.mdx`, `.rst`, `.adoc`) doesn't count. Files changed through a shell command, such as `sed` or `git checkout`, aren't seen (issue #1474).
 
 - **Search by meaning works in the container image.** The image had no embedding model and nothing gave stored rows their vectors, so recall in a container matched words only. The model is now in the image, and each container start on an existing store embeds the rows that have none, including rows stored with an earlier image.
 

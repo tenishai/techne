@@ -26,6 +26,7 @@ any_tool_call work regardless, since those tools are captured by default.
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -160,12 +161,26 @@ class CheckEvidence:
     #: one not -- so a name filter over `unreadable` cannot say who actually spoke.
     failed: list[str] = field(default_factory=list)
     passed: list[str] = field(default_factory=list)
-    #: Files edited after some tool in `passed` last ran, documents excepted.
+    #: Files edited after some tool in `passed` last ran, documents excepted, and the
+    #: tools whose last pass came before one of those edits.
     edited_after: list[str] = field(default_factory=list)
+    outdated: list[str] = field(default_factory=list)
 
 
 #: A file of these types can change after a run without casting doubt on it.
-_DOCUMENT_SUFFIXES = (".md", ".mdx", ".rst", ".txt", ".adoc")
+#: Not `.txt`: requirements.txt and CMakeLists.txt are build inputs.
+_DOCUMENT_SUFFIXES = (".md", ".mdx", ".rst", ".adoc")
+
+#: The path in the `Tool: ...` form that a row of any other edit tool has.
+_OTHER_EDIT_TOOLS = ("MultiEdit", "NotebookEdit")
+_OTHER_EDIT_PATH_RE = re.compile(r'"(?:file_path|notebook_path)": ("(?:[^"\\]|\\.)*")')
+
+
+def _other_edit_path(tool_name: str, content: str) -> str:
+    """The file such a row changed. The input is cut at 500 characters, so the path
+    can be missing; the edit still counts, without a name."""
+    m = _OTHER_EDIT_PATH_RE.search(content.partition("\nOutput: ")[0])
+    return json.loads(m.group(1)) if m else f"a file changed with {tool_name}"
 
 
 def _edited_after(edits: dict[str, int], position: int | None) -> list[str]:
@@ -1085,6 +1100,9 @@ def query_turn_evidence(
                     artifacts.append(path)
                     artifacts_seen.add(path)
 
+        elif tool_name in _OTHER_EDIT_TOOLS:
+            edits[_other_edit_path(tool_name, content)] = position
+
         elif tool_name == "Bash":
             # "Ran: <command>\nOutput: <output>"
             if content.startswith("Ran: "):
@@ -1267,6 +1285,7 @@ def query_turn_evidence(
             passed=check_passed,
             # The oldest of the tools' last passes: each vouches only for what it saw.
             edited_after=_edited_after(edits, min(last_check_pass.values(), default=None)),
+            outdated=[t for t, at in last_check_pass.items() if _edited_after(edits, at)],
         ),
         tests=SuiteEvidence(
             passed=passed,
@@ -1452,7 +1471,7 @@ def check_claims(claims: list[dict], evidence: Evidence) -> list[dict]:
             if c.green is True and c.edited_after:
                 status = "unverifiable"
                 detail = (
-                    f"{', '.join(c.passed)} reported no problems, but these files were edited "
+                    f"{', '.join(c.outdated)} reported no problems, but these files were edited "
                     f"after that: {_name_files(c.edited_after)}. Run the checks again."
                 )
             elif c.green is True:
