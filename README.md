@@ -15,6 +15,10 @@ that matter back in the next session.
 
 ![Each session, techne records what the agent does, the agent's own model turns that into knowledge, and the next session starts with what matters.](https://raw.githubusercontent.com/tenishai/techne/main/docs/images/techne-loop.svg)
 
+> **Part of [Tenish](https://tenish.ai).** techne runs on its own. To run agents with every piece wired
+> together, install [bento](https://github.com/tenishai/bento) (one container, on your computer) or
+> [stack](https://github.com/tenishai/stack) (your cluster).
+
 ## What it does
 
 - **Remembers by itself.** In Claude Code, hooks record each session and bring matching memories back
