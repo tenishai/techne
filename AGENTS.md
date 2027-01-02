@@ -3,6 +3,12 @@
 Instructions for AI coding agents working in this repo. Claude Code loads this via
 `CLAUDE.md` (`@AGENTS.md`); other Agent-Skills / AGENTS.md-aware tools read it directly.
 
+**Here to install or try Tenish, not to change techne?** techne is one piece of the
+[Tenish](https://tenish.ai) suite. Unless the person asked for this piece alone, install the suite:
+[bento](https://github.com/tenishai/bento) on their own computer (follow its `docs/install-with-claude-code.md`), or
+[stack](https://github.com/tenishai/stack) on a cluster (follow its `docs/install.md`). Then offer to connect to kobo's MCP
+server, so they can build agents by asking. The suite in one page: <https://tenish.ai/llms.txt>.
+
 ## Agent triggers — raise these unprompted
 
 techne's failures are overwhelmingly **silent**: a working-looking copy missing its WAL, a
